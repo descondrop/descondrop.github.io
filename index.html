@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DesconDrop — Comparador de Preços para PC Gamer e Mangás</title>
+  <meta name="description" content="Extensão gratuita que compara preços de hardware, periféricos PC Gamer e mangás em tempo real nas principais lojas do Brasil." />
+  <link rel="icon" type="image/png" href="assets/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a class="brand" href="index.html">
+        <img src="assets/icon128.png" alt="Logo DesconDrop" />
+        <span>Descon<strong>Drop</strong></span>
+      </a>
+      <nav class="nav-links">
+        <a href="#como-funciona">Como funciona</a>
+        <a href="#categorias">Categorias</a>
+        <a href="#transparencia">Transparência</a>
+        <a href="privacidade.html">Privacidade</a>
+      </nav>
+      <a class="btn btn-primary" href="#instalar">Em breve nas lojas</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="eyebrow">Extensão gratuita • Chrome, Edge &amp; Firefox</div>
+          <h1>
+            Preço caiu? O <span class="accent-amber">Descon</span><span class="accent-lime">Drop</span> avisa na hora.
+          </h1>
+          <p class="lead">
+            Compare preços de <strong>placas de vídeo, peças de PC Gamer, periféricos e mangás</strong>
+            em lojas brasileiras parceiras — direto enquanto você navega, sem poluição e sem spam.
+          </p>
+          <div class="hero-actions" id="instalar">
+            <a class="btn btn-primary" href="#como-funciona">Ver como funciona</a>
+            <a class="btn btn-outline" href="privacidade.html">Política de Privacidade</a>
+          </div>
+          <div class="hero-badges">
+            <span><i class="dot"></i> 100% gratuita</span>
+            <span><i class="dot"></i> Sem coleta de dados pessoais</span>
+            <span><i class="dot"></i> APIs oficiais de parceiros</span>
+          </div>
+        </div>
+
+        <div class="hero-media">
+          <div class="hero-frame">
+            <img src="assets/hero-banner.jpg" alt="Avião cargueiro DesconDrop lançando caixa de Mega Desconto com paraquedas" />
+          </div>
+          <div class="preview-card">
+            <div class="preview-left">
+              <img src="assets/icon128.png" alt="Ícone DesconDrop" />
+              <div>
+                <div class="preview-title">RTX 4060 8GB • Menor preço encontrado</div>
+                <div class="preview-sub">R$ 1.799,00 em loja parceira (média: R$ 2.190,00)</div>
+              </div>
+            </div>
+            <span class="pill-drop">-18% DROP</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="como-funciona">
+      <div class="container">
+        <div class="section-head">
+          <h2>Como o DesconDrop funciona</h2>
+          <p>Simples, leve e direto ao ponto — pensado pra economizar sem atrapalhar sua navegação.</p>
+        </div>
+        <div class="grid-3">
+          <article class="card">
+            <div class="step-num">1</div>
+            <h3>Você abre um produto ou busca na extensão</h3>
+            <p>Navegue normalmente em lojas compatíveis ou digite o modelo da peça de PC ou volume de mangá direto no popup do DesconDrop.</p>
+          </article>
+          <article class="card">
+            <div class="step-num">2</div>
+            <h3>Comparação em tempo real via API</h3>
+            <p>Nosso servidor consulta ofertas atualizadas de redes parceiras oficiais e calcula quanto aquele item está abaixo da média do mercado.</p>
+          </article>
+          <article class="card">
+            <div class="step-num">3</div>
+            <h3>Você decide e compra direto na loja</h3>
+            <p>Se encontrar um preço melhor, basta clicar no botão da oferta pra abrir a loja oficial e finalizar sua compra com segurança.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="categorias">
+      <div class="container">
+        <div class="section-head">
+          <h2>Foco onde o preço varia de verdade</h2>
+          <p>Em vez de tentar mostrar tudo com anúncios genéricos, começamos focados em duas categorias onde acompanhar preço faz diferença real.</p>
+        </div>
+        <div class="grid-2">
+          <article class="card">
+            <h3>Hardware &amp; PC Gamer</h3>
+            <p>Monitore ofertas reais em componentes e periféricos para montar ou atualizar seu setup pagando menos.</p>
+            <div class="tag-list">
+              <span class="tag">Placas de Vídeo (GPU)</span>
+              <span class="tag">Processadores</span>
+              <span class="tag">SSD NVMe</span>
+              <span class="tag">Memória RAM</span>
+              <span class="tag">Monitores</span>
+              <span class="tag">Periféricos</span>
+            </div>
+          </article>
+          <article class="card">
+            <h3>Mangás, HQs &amp; Colecionáveis</h3>
+            <p>Encontre volumes avulsos, boxes e lançamentos com desconto real pra completar sua coleção sem pagar caro.</p>
+            <div class="tag-list">
+              <span class="tag">Mangás Panini / JBC / NewPOP</span>
+              <span class="tag">Boxes Completos</span>
+              <span class="tag">Light Novels</span>
+              <span class="tag">HQs &amp; Artbooks</span>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="transparencia">
+      <div class="container">
+        <div class="transparency">
+          <div>
+            <h3>Transparência sobre links de afiliado e privacidade</h3>
+            <p>
+              O DesconDrop é 100% gratuito. Quando você clica voluntariamente em uma oferta exibida pela extensão e realiza uma compra,
+              podemos receber uma comissão da loja parceira — <strong>sem nenhum custo adicional pra você</strong>.
+              Nunca alteramos links silenciosamente em segundo plano e nunca vendemos dados de navegação.
+            </p>
+          </div>
+          <a class="btn btn-outline" href="privacidade.html">Ler Política Completa</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-row">
+      <div>© 2026 DesconDrop. Projeto independente de comparação de preços.</div>
+      <div class="footer-links">
+        <a href="privacidade.html">Política de Privacidade</a>
+        <a href="mailto:contato.descondrop@gmail.com">contato.descondrop@gmail.com</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
