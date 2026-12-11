@@ -1,10 +1,10 @@
-const CACHE_NAME = "descondrop-pwa-v3";
+const CACHE_NAME = "descondrop-pwa-v4";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
   "./privacidade.html",
-  "./styles.css?v=4",
-  "./app.js?v=3",
+  "./styles.css?v=5",
+  "./app.js?v=4",
   "./manifest.webmanifest",
   "./assets/favicon.png",
   "./assets/icon128.png",

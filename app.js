@@ -26,6 +26,7 @@
   const searchInput = document.getElementById("web-search-input");
   const searchClearBtn = document.getElementById("web-search-clear");
   const tabsEl = document.getElementById("web-tabs");
+  const filtersGroupEl = document.getElementById("web-filters-group");
   const originEl = document.getElementById("web-origin");
   const sortSelect = document.getElementById("web-sort");
   const chipsEl = document.getElementById("quick-chips");
@@ -93,16 +94,68 @@
     loadMoreWrap.classList.add("hidden");
   }
 
+  function formatSales(n) {
+    const num = Number(n || 0);
+    if (num >= 1000) return `${(num / 1000).toFixed(1).replace(".", ",")}k vendas`;
+    return `${num} vendas`;
+  }
+
+  function copyCodeText(code, btnEl) {
+    if (!code) return;
+    const origText = btnEl?.textContent || "";
+    const done = () => {
+      if (!btnEl) return;
+      btnEl.textContent = "✓ Copiado!";
+      btnEl.classList.add("copied");
+      setTimeout(() => {
+        btnEl.textContent = origText;
+        btnEl.classList.remove("copied");
+      }, 1800);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(code).then(done).catch(done);
+    } else {
+      done();
+    }
+  }
+
   function buildCardHtml(d) {
     const dropText = d.savings_percent > 0 ? `-${d.savings_percent}% DROP` : "MENOR PREÇO";
     const oldHtml =
       d.reference_price && d.reference_price > d.best_price
         ? `<span class="deal-old">${formatBRL(d.reference_price)}</span>`
         : "";
-    const originBadge =
-      d.source === "aliexpress"
-        ? `<span class="origin-tag intl">Importado</span>`
-        : `<span class="origin-tag br">Brasil</span>`;
+
+    const isLocalBr = d.is_local_br !== undefined ? Boolean(d.is_local_br) : d.source !== "aliexpress";
+    let originBadge = "";
+    if (isLocalBr && d.source === "aliexpress") {
+      originBadge = `<span class="origin-tag br">🇧🇷 Estoque BR • Sem taxa</span>`;
+    } else if (isLocalBr) {
+      originBadge = `<span class="origin-tag br">🇧🇷 Brasil</span>`;
+    } else {
+      originBadge = `<span class="origin-tag intl" title="Sujeito a impostos de importação no checkout do AliExpress">🌍 Importado (+ taxas)</span>`;
+    }
+
+    const promoBadge =
+      d.promo_tag && d.promo_tag !== "Estoque BR"
+        ? `<span class="promo-tag">🔥 ${escapeHtml(d.promo_tag)}</span>`
+        : "";
+
+    const socialParts = [];
+    if (d.rating) socialParts.push(`⭐ ${escapeHtml(d.rating)}`);
+    if (Number(d.sales_count || 0) >= 10) socialParts.push(formatSales(d.sales_count));
+    const socialHtml = socialParts.length
+      ? `<div class="deal-social">${socialParts.join(" • ")}</div>`
+      : "";
+
+    const couponHtml = d.coupon
+      ? `
+        <div class="deal-coupon">
+          <span class="deal-coupon-info" title="${escapeHtml(d.coupon.title)}">🎟️ Cupom: <strong>${escapeHtml(d.coupon.code)}</strong></span>
+          <button type="button" class="btn-copy-mini" data-copy="${escapeHtml(d.coupon.code)}">Copiar</button>
+        </div>
+      `
+      : "";
 
     const thumbHtml = d.image_url
       ? `
@@ -143,16 +196,19 @@
             <div class="deal-badges">
               <span class="pill-drop pill-sm">${dropText}</span>
               ${originBadge}
+              ${promoBadge}
             </div>
             <h3 class="deal-title" title="${escapeHtml(d.title)}">
               <a href="${escapeHtml(d.affiliate_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(d.title)}</a>
             </h3>
             <div class="deal-meta">
               <span class="deal-store">${escapeHtml(d.store)}</span>
-              <span>${d.stores_compared > 1 ? `${d.stores_compared} lojas comparadas` : "Oferta verificada"}</span>
+              <span>${d.stores_compared > 1 ? `${d.stores_compared} lojas comparadas` : "Verificada"}</span>
             </div>
+            ${socialHtml}
           </div>
         </div>
+        ${couponHtml}
         <div class="deal-bottom">
           <div class="deal-prices">
             <span class="deal-now">${formatBRL(d.best_price)}</span>
@@ -163,6 +219,55 @@
         ${subOffersHtml}
       </article>
     `;
+  }
+
+  function buildCouponCardHtml(c) {
+    const expStr = c.expires_at
+      ? `Válido até ${new Date(c.expires_at).toLocaleDateString("pt-BR")}`
+      : "Cupom ativo verificado";
+    return `
+      <article class="coupon-card">
+        <div class="coupon-top">
+          <span class="coupon-store">🏪 ${escapeHtml(c.store)}</span>
+          <span class="coupon-exp">${escapeHtml(expStr)}</span>
+        </div>
+        <h3 class="coupon-title">${escapeHtml(c.title)}</h3>
+        <div class="coupon-code-row">
+          <code class="coupon-code">${escapeHtml(c.code)}</code>
+          <button type="button" class="btn btn-primary btn-xs btn-copy-go" data-copy="${escapeHtml(c.code)}" data-url="${escapeHtml(c.affiliate_url)}">
+            Copiar e ir pra loja ↗
+          </button>
+        </div>
+      </article>
+    `;
+  }
+
+  async function fetchCoupons() {
+    if (state.loading) return;
+    state.loading = true;
+    showSkeletons(6);
+    subtitleEl.textContent = "Buscando cupons verificados ativos nas lojas parceiras...";
+    try {
+      const data = await apiFetchJson("/api/coupons");
+      const list = Array.isArray(data.coupons) ? data.coupons : [];
+      if (!list.length) {
+        subtitleEl.textContent = "Nenhum cupom ativo no momento.";
+        resultsEl.innerHTML = `
+          <div class="empty-state">
+            <p>Nenhum cupom ativo encontrado agora.</p>
+            <p class="empty-hint">Volte em breve — atualizamos os cupons automaticamente.</p>
+          </div>
+        `;
+        return;
+      }
+      subtitleEl.textContent = `${list.length} cupons verificados ativos (clique pra copiar o código e abrir a loja)`;
+      resultsEl.innerHTML = list.map(buildCouponCardHtml).join("");
+    } catch (_err) {
+      subtitleEl.textContent = "Erro ao carregar cupons.";
+      resultsEl.innerHTML = `<div class="empty-state"><p>Não foi possível carregar os cupons agora.</p></div>`;
+    } finally {
+      state.loading = false;
+    }
   }
 
   function bindImageFallbacks() {
@@ -227,11 +332,15 @@
     try {
       const data = await apiFetchJson("/health");
       const liveCount = data?.cached_offers?.live || 0;
+      const couponsCount = data?.active_coupons || 0;
       const providers = Array.isArray(data?.providers) ? data.providers.join(" + ") : "live";
       statusTextEl.textContent = `Online • ${providers}`;
       statusPillEl.classList.add("online");
       if (liveCount > 0) {
-        counterEl.textContent = `${liveCount} ofertas monitoradas`;
+        counterEl.textContent =
+          couponsCount > 0
+            ? `${liveCount} ofertas • ${couponsCount} cupons`
+            : `${liveCount} ofertas monitoradas`;
       }
     } catch (_err) {
       statusTextEl.textContent = "API instável";
@@ -377,6 +486,13 @@
     e.preventDefault();
     const q = searchInput.value.trim();
     state.query = q;
+    if (state.category === "coupons") {
+      state.category = "all";
+      tabsEl.querySelectorAll(".tab-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.category === "all");
+      });
+      filtersGroupEl?.classList.remove("hidden");
+    }
     syncClearButton();
     fetchItems({ append: false });
   });
@@ -387,6 +503,13 @@
     const q = chip.dataset.query || "";
     searchInput.value = q;
     state.query = q;
+    if (state.category === "coupons") {
+      state.category = "all";
+      tabsEl.querySelectorAll(".tab-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.category === "all");
+      });
+      filtersGroupEl?.classList.remove("hidden");
+    }
     syncClearButton();
     fetchItems({ append: false });
   });
@@ -400,7 +523,29 @@
     state.query = "";
     searchInput.value = "";
     syncClearButton();
-    fetchItems({ append: false });
+    if (state.category === "coupons") {
+      filtersGroupEl?.classList.add("hidden");
+      loadMoreWrap.classList.add("hidden");
+      fetchCoupons();
+    } else {
+      filtersGroupEl?.classList.remove("hidden");
+      fetchItems({ append: false });
+    }
+  });
+
+  resultsEl.addEventListener("click", (e) => {
+    const mini = e.target.closest(".btn-copy-mini");
+    if (mini) {
+      copyCodeText(mini.dataset.copy, mini);
+      return;
+    }
+    const go = e.target.closest(".btn-copy-go");
+    if (go) {
+      copyCodeText(go.dataset.copy, go);
+      if (go.dataset.url) {
+        window.open(go.dataset.url, "_blank", "noopener,noreferrer");
+      }
+    }
   });
 
   originEl.addEventListener("click", (e) => {
