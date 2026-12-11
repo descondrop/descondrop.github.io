@@ -163,6 +163,17 @@ header {
   border-color: var(--lime);
 }
 
+.btn-telegram {
+  background: rgba(42, 171, 238, 0.14);
+  color: #7dd3fc;
+  border: 1px solid rgba(42, 171, 238, 0.45);
+}
+
+.btn-telegram:hover {
+  background: rgba(42, 171, 238, 0.24);
+  border-color: #38bdf8;
+}
+
 .ios-tip {
   margin-top: -10px;
   margin-bottom: 18px;
