@@ -1,0 +1,54 @@
+{
+  "id": "/",
+  "name": "DesconDrop — Comparador PC Gamer & Mangás",
+  "short_name": "DesconDrop",
+  "description": "Compare preços em tempo real de placas de vídeo, peças de PC Gamer, periféricos e mangás em lojas parceiras no Brasil e AliExpress.",
+  "lang": "pt-BR",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#141916",
+  "theme_color": "#141916",
+  "categories": ["shopping", "utilities"],
+  "icons": [
+    {
+      "src": "assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Ofertas PC Gamer",
+      "short_name": "PC Gamer",
+      "url": "/?cat=pc#comparador",
+      "icons": [{ "src": "assets/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Ofertas Mangás",
+      "short_name": "Mangás",
+      "url": "/?cat=manga#comparador",
+      "icons": [{ "src": "assets/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

@@ -152,6 +152,41 @@ header {
   border-color: var(--olive);
 }
 
+.btn-install {
+  background: rgba(132, 204, 22, 0.14);
+  color: var(--lime);
+  border: 1px solid rgba(132, 204, 22, 0.45);
+}
+
+.btn-install:hover {
+  background: rgba(132, 204, 22, 0.22);
+  border-color: var(--lime);
+}
+
+.ios-tip {
+  margin-top: -10px;
+  margin-bottom: 18px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(132, 204, 22, 0.1);
+  border: 1px solid rgba(132, 204, 22, 0.35);
+  color: var(--text);
+  font-size: 0.85rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ios-tip button {
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  font-size: 18px;
+  cursor: pointer;
+  line-height: 1;
+}
+
 .nav-right {
   display: flex;
   align-items: center;

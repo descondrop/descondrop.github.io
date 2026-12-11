@@ -396,12 +396,89 @@
     fetchItems({ append: true });
   });
 
-  // Permite abrir links diretos com ?q=termo (ex.: descondrop.com/?q=rtx+4060)
-  const initialQ = new URLSearchParams(window.location.search).get("q");
+  // Permite abrir links diretos com ?q=termo ou ?cat=pc|manga (usado pelos atalhos do PWA)
+  const urlParams = new URLSearchParams(window.location.search);
+  const initialQ = urlParams.get("q");
+  const initialCat = urlParams.get("cat");
+  if (initialCat && ["all", "pc", "manga"].includes(initialCat)) {
+    state.category = initialCat;
+    tabsEl.querySelectorAll(".tab-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.category === initialCat);
+    });
+  }
   if (initialQ && initialQ.trim().length >= 2) {
     searchInput.value = initialQ.trim();
     state.query = initialQ.trim();
     syncClearButton();
+  }
+
+  // --- PWA: Service Worker + Botão "Instalar App" em 1 clique ---
+  const navInstallBtn = document.getElementById("nav-install-btn");
+  const heroInstallBtn = document.getElementById("hero-install-btn");
+  const iosTipEl = document.getElementById("ios-install-tip");
+  const iosTipClose = document.getElementById("ios-tip-close");
+
+  let deferredInstallPrompt = null;
+  const isStandalone =
+    window.matchMedia("(display-mode: standalone)").matches ||
+    window.navigator.standalone === true;
+  const isIOS =
+    /iphone|ipad|ipod/i.test(window.navigator.userAgent || "") && !window.MSStream;
+
+  function showInstallButtons() {
+    if (isStandalone) return;
+    navInstallBtn?.classList.remove("hidden");
+    heroInstallBtn?.classList.remove("hidden");
+  }
+
+  function hideInstallButtons() {
+    navInstallBtn?.classList.add("hidden");
+    heroInstallBtn?.classList.add("hidden");
+    iosTipEl?.classList.add("hidden");
+  }
+
+  async function triggerInstall() {
+    if (deferredInstallPrompt) {
+      deferredInstallPrompt.prompt();
+      try {
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice && choice.outcome === "accepted") {
+          hideInstallButtons();
+        }
+      } catch (_err) {
+        // Ignora cancelamento
+      }
+      deferredInstallPrompt = null;
+      return;
+    }
+    if (isIOS && iosTipEl) {
+      iosTipEl.classList.remove("hidden");
+    }
+  }
+
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    showInstallButtons();
+  });
+
+  window.addEventListener("appinstalled", () => {
+    deferredInstallPrompt = null;
+    hideInstallButtons();
+  });
+
+  if (isIOS && !isStandalone) {
+    showInstallButtons();
+  }
+
+  navInstallBtn?.addEventListener("click", triggerInstall);
+  heroInstallBtn?.addEventListener("click", triggerInstall);
+  iosTipClose?.addEventListener("click", () => iosTipEl?.classList.add("hidden"));
+
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    });
   }
 
   checkHealth();

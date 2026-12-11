@@ -13,10 +13,16 @@
   <meta property="og:description" content="Compare preços de placas de vídeo, SSDs, teclados mecânicos, monitores e mangás em tempo real com descontos verificados." />
   <meta property="og:image" content="https://descondrop.com/assets/hero-banner.jpg" />
   <link rel="icon" type="image/png" href="assets/favicon.png" />
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#141916" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="DesconDrop" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=2" />
 </head>
 <body>
   <header>
@@ -36,6 +42,7 @@
           <i class="pulse-dot"></i>
           <span id="api-status-text">Conectando...</span>
         </span>
+        <button type="button" class="btn btn-install btn-sm hidden" id="nav-install-btn">Instalar App</button>
         <a class="btn btn-primary btn-sm" href="#comparador">Buscar ofertas</a>
       </div>
     </div>
@@ -45,17 +52,22 @@
     <section class="hero hero-compact">
       <div class="container hero-grid">
         <div>
-          <div class="eyebrow">Comparador ao vivo • Web &amp; Extensão de navegador</div>
+          <div class="eyebrow">App Instalável (PWA) • PC, Android &amp; iPhone</div>
           <h1>
             Preço caiu? O <span class="accent-amber">Descon</span><span class="accent-lime">Drop</span> acha na hora.
           </h1>
           <p class="lead">
             Compare preços reais de <strong>placas de vídeo, peças de PC Gamer, periféricos e mangás</strong>
-            em lojas parceiras do Brasil e AliExpress — grátis no celular, no PC e na extensão.
+            em lojas parceiras do Brasil e AliExpress — grátis direto no navegador ou instalado como app em 1 clique.
           </p>
           <div class="hero-actions">
             <a class="btn btn-primary" href="#comparador">Explorar drops ao vivo</a>
+            <button type="button" class="btn btn-install hidden" id="hero-install-btn">⬇ Instalar App DesconDrop</button>
             <a class="btn btn-outline" href="#como-funciona">Como funciona</a>
+          </div>
+          <div id="ios-install-tip" class="ios-tip hidden" role="status">
+            No iPhone/iPad: toque em <strong>Compartilhar (↑)</strong> no Safari e depois em <strong>"Adicionar à Tela de Início"</strong> para instalar o app!
+            <button type="button" id="ios-tip-close" aria-label="Fechar aviso">×</button>
           </div>
           <div class="hero-badges">
             <span><i class="dot"></i> 100% gratuito</span>
@@ -244,6 +256,6 @@
     </div>
   </footer>
 
-  <script src="app.js" defer></script>
+  <script src="app.js?v=2" defer></script>
 </body>
 </html>
