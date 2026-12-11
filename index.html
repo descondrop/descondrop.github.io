@@ -22,7 +22,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=2" />
+  <link rel="stylesheet" href="styles.css?v=3" />
 </head>
 <body>
   <header>
@@ -102,7 +102,12 @@
               <h2>Comparador de Preços Ao Vivo</h2>
               <p id="results-subtitle">Carregando ofertas verificadas de PC Gamer e Mangás...</p>
             </div>
-            <div class="live-counter" id="live-counter">API em tempo real</div>
+            <div class="head-right-actions">
+              <a id="amazon-search-btn" class="btn-amazon hidden" href="https://www.amazon.com.br/?tag=descondrop-20" target="_blank" rel="noopener noreferrer">
+                Ver também na Amazon BR ↗
+              </a>
+              <div class="live-counter" id="live-counter">API em tempo real</div>
+            </div>
           </div>
 
           <form id="web-search-form" class="search-bar" role="search">
@@ -248,7 +253,10 @@
 
   <footer>
     <div class="container footer-row">
-      <div>© 2026 DesconDrop (descondrop.com). Comparador independente de preços.</div>
+      <div>
+        <div>© 2026 DesconDrop (descondrop.com). Comparador independente de preços.</div>
+        <div class="amazon-disclosure">Como Associado da Amazon, eu ganho com compras qualificadas.</div>
+      </div>
       <div class="footer-links">
         <a href="privacidade.html">Política de Privacidade</a>
         <a href="mailto:contato.descondrop@gmail.com">contato.descondrop@gmail.com</a>
@@ -256,6 +264,6 @@
     </div>
   </footer>
 
-  <script src="app.js?v=2" defer></script>
+  <script src="app.js?v=3" defer></script>
 </body>
 </html>

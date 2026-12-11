@@ -3,6 +3,7 @@
     "https://api.descondrop.com",
     "https://43.157.187.122.sslip.io",
   ];
+  const AMAZON_TAG = "descondrop-20";
   const PAGE_SIZE = 12;
 
   const state = {
@@ -28,8 +29,31 @@
   const originEl = document.getElementById("web-origin");
   const sortSelect = document.getElementById("web-sort");
   const chipsEl = document.getElementById("quick-chips");
+  const amazonSearchBtn = document.getElementById("amazon-search-btn");
   const loadMoreWrap = document.getElementById("web-load-more-wrap");
   const loadMoreBtn = document.getElementById("web-load-more-btn");
+
+  function syncAmazonLink() {
+    if (!amazonSearchBtn) return;
+    const q = state.query.trim();
+    if (q) {
+      amazonSearchBtn.href = `https://www.amazon.com.br/s?k=${encodeURIComponent(q)}&tag=${AMAZON_TAG}`;
+      amazonSearchBtn.textContent = `Ver "${q.slice(0, 22)}${q.length > 22 ? "…" : ""}" na Amazon BR ↗`;
+      amazonSearchBtn.classList.remove("hidden");
+    } else if (state.category === "manga") {
+      amazonSearchBtn.href = `https://www.amazon.com.br/s?k=manga&tag=${AMAZON_TAG}`;
+      amazonSearchBtn.textContent = "Ver Mangás na Amazon BR ↗";
+      amazonSearchBtn.classList.remove("hidden");
+    } else if (state.category === "pc") {
+      amazonSearchBtn.href = `https://www.amazon.com.br/s?k=pc+gamer+hardware&tag=${AMAZON_TAG}`;
+      amazonSearchBtn.textContent = "Ver PC Gamer na Amazon BR ↗";
+      amazonSearchBtn.classList.remove("hidden");
+    } else {
+      amazonSearchBtn.href = `https://www.amazon.com.br/gp/goldbox?tag=${AMAZON_TAG}`;
+      amazonSearchBtn.textContent = "Ofertas na Amazon BR ↗";
+      amazonSearchBtn.classList.remove("hidden");
+    }
+  }
 
   function formatBRL(v) {
     return Number(v || 0).toLocaleString("pt-BR", {
@@ -218,6 +242,7 @@
   async function fetchItems({ append = false } = {}) {
     if (state.loading) return;
     state.loading = true;
+    syncAmazonLink();
 
     if (!append) {
       state.offset = 0;
