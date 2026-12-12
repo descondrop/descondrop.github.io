@@ -33,13 +33,84 @@
   const amazonSearchBtn = document.getElementById("amazon-search-btn");
   const loadMoreWrap = document.getElementById("web-load-more-wrap");
   const loadMoreBtn = document.getElementById("web-load-more-btn");
+  const comparatorEl = document.getElementById("comparador");
+  const mobileBottomNav = document.getElementById("mobile-bottom-nav");
+  const mobileMenuToggle = document.getElementById("mobile-menu-toggle");
+  const mobileDrawer = document.getElementById("mobile-drawer");
+  const scrollTopBtn = document.getElementById("scroll-top-btn");
+  const toastEl = document.getElementById("dd-toast");
+
+  let toastTimer = null;
+  function showToast(msg) {
+    if (!toastEl || !msg) return;
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toastEl.classList.remove("show");
+    }, 2400);
+  }
+
+  function scrollToComparator(focusSearch = false) {
+    if (comparatorEl) {
+      comparatorEl.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+    if (focusSearch && searchInput) {
+      setTimeout(() => {
+        searchInput.focus({ preventScroll: true });
+      }, 320);
+    }
+  }
+
+  function syncCategoryUI(category) {
+    tabsEl?.querySelectorAll(".tab-btn").forEach((b) => {
+      const isActive = b.dataset.category === category;
+      b.classList.toggle("active", isActive);
+      b.setAttribute("aria-selected", String(isActive));
+    });
+    mobileBottomNav?.querySelectorAll("[data-bnav-cat]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.bnavCat === category);
+    });
+  }
+
+  function switchCategory(category, { scroll = false } = {}) {
+    state.category = category || "all";
+    state.query = "";
+    if (searchInput) searchInput.value = "";
+    syncClearButton();
+    syncCategoryUI(state.category);
+    if (state.category === "coupons") {
+      filtersGroupEl?.classList.add("hidden");
+      loadMoreWrap?.classList.add("hidden");
+      fetchCoupons();
+    } else {
+      filtersGroupEl?.classList.remove("hidden");
+      fetchItems({ append: false });
+    }
+    if (scroll) scrollToComparator(false);
+  }
+
+  function runQuickSearch(query, { scroll = false } = {}) {
+    const q = String(query || "").trim();
+    if (!q) return;
+    if (searchInput) searchInput.value = q;
+    state.query = q;
+    if (state.category === "coupons") {
+      state.category = "all";
+      syncCategoryUI("all");
+      filtersGroupEl?.classList.remove("hidden");
+    }
+    syncClearButton();
+    fetchItems({ append: false });
+    if (scroll) scrollToComparator(false);
+  }
 
   function syncAmazonLink() {
     if (!amazonSearchBtn) return;
     const q = state.query.trim();
     if (q) {
       amazonSearchBtn.href = `https://www.amazon.com.br/s?k=${encodeURIComponent(q)}&tag=${AMAZON_TAG}`;
-      amazonSearchBtn.textContent = `Ver "${q.slice(0, 22)}${q.length > 22 ? "…" : ""}" na Amazon BR ↗`;
+      amazonSearchBtn.textContent = `Ver "${q.slice(0, 20)}${q.length > 20 ? "…" : ""}" na Amazon BR ↗`;
       amazonSearchBtn.classList.remove("hidden");
     } else if (state.category === "manga") {
       amazonSearchBtn.href = `https://www.amazon.com.br/s?k=manga&tag=${AMAZON_TAG}`;
@@ -104,6 +175,7 @@
     if (!code) return;
     const origText = btnEl?.textContent || "";
     const done = () => {
+      showToast(`✓ Cupom ${code} copiado!`);
       if (!btnEl) return;
       btnEl.textContent = "✓ Copiado!";
       btnEl.classList.add("copied");
@@ -211,8 +283,8 @@
         ${couponHtml}
         <div class="deal-bottom">
           <div class="deal-prices">
-            <span class="deal-now">${formatBRL(d.best_price)}</span>
             ${oldHtml}
+            <span class="deal-now">${formatBRL(d.best_price)}</span>
           </div>
           <a class="btn btn-primary btn-xs" href="${escapeHtml(d.affiliate_url)}" target="_blank" rel="noopener noreferrer">Ver oferta ↗</a>
         </div>
@@ -235,7 +307,7 @@
         <div class="coupon-code-row">
           <code class="coupon-code">${escapeHtml(c.code)}</code>
           <button type="button" class="btn btn-primary btn-xs btn-copy-go" data-copy="${escapeHtml(c.code)}" data-url="${escapeHtml(c.affiliate_url)}">
-            Copiar e ir pra loja ↗
+            Copiar e ir ↗
           </button>
         </div>
       </article>
@@ -260,7 +332,7 @@
         `;
         return;
       }
-      subtitleEl.textContent = `${list.length} cupons verificados ativos (clique pra copiar o código e abrir a loja)`;
+      subtitleEl.textContent = `${list.length} cupons verificados ativos (toque pra copiar o código e abrir a loja)`;
       resultsEl.innerHTML = list.map(buildCouponCardHtml).join("");
     } catch (_err) {
       subtitleEl.textContent = "Erro ao carregar cupons.";
@@ -301,15 +373,20 @@
     }
     if (imgEl && item.image_url) {
       imgEl.src = item.image_url;
-      imgEl.classList.add("is-product");
-      imgEl.addEventListener("error", () => {
-        imgEl.src = "assets/icon128.png";
-        imgEl.classList.remove("is-product");
-      }, { once: true });
+      imgEl.parentElement?.classList.add("has-product");
+      imgEl.addEventListener(
+        "error",
+        () => {
+          imgEl.src = "assets/icon128.png";
+          imgEl.parentElement?.classList.remove("has-product");
+        },
+        { once: true }
+      );
     }
     if (cardEl && item.affiliate_url) {
-      cardEl.style.cursor = "pointer";
-      cardEl.onclick = () => window.open(item.affiliate_url, "_blank", "noopener,noreferrer");
+      cardEl.href = item.affiliate_url;
+      cardEl.target = "_blank";
+      cardEl.rel = "noopener noreferrer";
     }
   }
 
@@ -331,19 +408,24 @@
   async function checkHealth() {
     try {
       const data = await apiFetchJson("/health");
-      const liveCount = data?.cached_offers?.live || 0;
-      const couponsCount = data?.active_coupons || 0;
-      const providers = Array.isArray(data?.providers) ? data.providers.join(" + ") : "live";
-      statusTextEl.textContent = `Online • ${providers}`;
+      const liveCount = Number(data?.cached_offers?.live || 0);
+      const couponsCount = Number(data?.active_coupons || 0);
+      const isMobile = window.innerWidth <= 480;
+      statusTextEl.textContent =
+        liveCount > 0
+          ? isMobile
+            ? `${liveCount.toLocaleString("pt-BR")} drops`
+            : `Ao vivo • ${liveCount.toLocaleString("pt-BR")} ofertas`
+          : "Ao vivo";
       statusPillEl.classList.add("online");
       if (liveCount > 0) {
         counterEl.textContent =
           couponsCount > 0
-            ? `${liveCount} ofertas • ${couponsCount} cupons`
-            : `${liveCount} ofertas monitoradas`;
+            ? `${liveCount.toLocaleString("pt-BR")} ofertas • ${couponsCount} cupons`
+            : `${liveCount.toLocaleString("pt-BR")} ofertas ativas`;
       }
     } catch (_err) {
-      statusTextEl.textContent = "API instável";
+      statusTextEl.textContent = "Reconectando...";
       statusPillEl.classList.add("offline");
     }
   }
@@ -387,7 +469,7 @@
           resultsEl.innerHTML = `
             <div class="empty-state">
               <p>Nenhum produto encontrado para <strong>"${escapeHtml(state.query)}"</strong>.</p>
-              <p class="empty-hint">Tente limpar o filtro de loja ou buscar termos como <em>placa de video</em>, <em>SSD NVMe</em>, <em>teclado mecanico</em> ou <em>One Piece</em>.</p>
+              <p class="empty-hint">Tente limpar o filtro de origem ou buscar termos como <em>placa de video</em>, <em>SSD NVMe</em>, <em>teclado mecanico</em> ou <em>One Piece</em>.</p>
             </div>
           `;
           loadMoreWrap.classList.add("hidden");
@@ -415,7 +497,7 @@
           resultsEl.innerHTML = `
             <div class="empty-state">
               <p>Nenhuma oferta encontrada nessa categoria/origem agora.</p>
-              <p class="empty-hint">Experimente mudar o filtro para <strong>Todas as lojas</strong>.</p>
+              <p class="empty-hint">Experimente mudar o filtro para <strong>Todas</strong>.</p>
             </div>
           `;
           loadMoreWrap.classList.add("hidden");
@@ -472,6 +554,74 @@
     }
   }
 
+  // Mobile Menu Drawer
+  function closeDrawer() {
+    if (!mobileDrawer || !mobileMenuToggle) return;
+    mobileDrawer.hidden = true;
+    mobileMenuToggle.setAttribute("aria-expanded", "false");
+    mobileMenuToggle.classList.remove("is-open");
+  }
+
+  mobileMenuToggle?.addEventListener("click", () => {
+    if (!mobileDrawer) return;
+    const isOpen = !mobileDrawer.hidden;
+    mobileDrawer.hidden = isOpen;
+    mobileMenuToggle.setAttribute("aria-expanded", String(!isOpen));
+    mobileMenuToggle.classList.toggle("is-open", !isOpen);
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeDrawer();
+  });
+
+  document.querySelectorAll(".drawer-link").forEach((link) => {
+    link.addEventListener("click", () => closeDrawer());
+  });
+
+  document.querySelectorAll("[data-open-coupons='true']").forEach((el) => {
+    el.addEventListener("click", (e) => {
+      e.preventDefault();
+      closeDrawer();
+      switchCategory("coupons", { scroll: true });
+    });
+  });
+
+  // Mobile Bottom Bar Navigation
+  mobileBottomNav?.addEventListener("click", (e) => {
+    const btn = e.target.closest(".bnav-btn");
+    if (!btn) return;
+    if (btn.dataset.bnavAction === "search") {
+      scrollToComparator(true);
+      return;
+    }
+    const cat = btn.dataset.bnavCat;
+    if (cat) {
+      switchCategory(cat, { scroll: true });
+    }
+  });
+
+  // Clickable Category Tags in #categorias
+  document.querySelectorAll(".tag-btn[data-query]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      runQuickSearch(btn.dataset.query, { scroll: true });
+    });
+  });
+
+  // Scroll to top button
+  window.addEventListener(
+    "scroll",
+    () => {
+      if (!scrollTopBtn) return;
+      scrollTopBtn.classList.toggle("hidden", window.scrollY < 720);
+    },
+    { passive: true }
+  );
+
+  scrollTopBtn?.addEventListener("click", () => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+
+  // Search & Filter Events
   searchInput.addEventListener("input", syncClearButton);
 
   searchClearBtn.addEventListener("click", () => {
@@ -485,52 +635,24 @@
   searchForm.addEventListener("submit", (e) => {
     e.preventDefault();
     const q = searchInput.value.trim();
-    state.query = q;
-    if (state.category === "coupons") {
-      state.category = "all";
-      tabsEl.querySelectorAll(".tab-btn").forEach((b) => {
-        b.classList.toggle("active", b.dataset.category === "all");
-      });
-      filtersGroupEl?.classList.remove("hidden");
+    if (!q) {
+      state.query = "";
+      fetchItems({ append: false });
+      return;
     }
-    syncClearButton();
-    fetchItems({ append: false });
+    runQuickSearch(q, { scroll: false });
   });
 
   chipsEl.addEventListener("click", (e) => {
     const chip = e.target.closest(".chip");
     if (!chip) return;
-    const q = chip.dataset.query || "";
-    searchInput.value = q;
-    state.query = q;
-    if (state.category === "coupons") {
-      state.category = "all";
-      tabsEl.querySelectorAll(".tab-btn").forEach((b) => {
-        b.classList.toggle("active", b.dataset.category === "all");
-      });
-      filtersGroupEl?.classList.remove("hidden");
-    }
-    syncClearButton();
-    fetchItems({ append: false });
+    runQuickSearch(chip.dataset.query || "", { scroll: false });
   });
 
   tabsEl.addEventListener("click", (e) => {
     const btn = e.target.closest(".tab-btn");
     if (!btn) return;
-    tabsEl.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
-    btn.classList.add("active");
-    state.category = btn.dataset.category || "all";
-    state.query = "";
-    searchInput.value = "";
-    syncClearButton();
-    if (state.category === "coupons") {
-      filtersGroupEl?.classList.add("hidden");
-      loadMoreWrap.classList.add("hidden");
-      fetchCoupons();
-    } else {
-      filtersGroupEl?.classList.remove("hidden");
-      fetchItems({ append: false });
-    }
+    switchCategory(btn.dataset.category || "all", { scroll: false });
   });
 
   resultsEl.addEventListener("click", (e) => {
@@ -566,15 +688,13 @@
     fetchItems({ append: true });
   });
 
-  // Permite abrir links diretos com ?q=termo ou ?cat=pc|manga (usado pelos atalhos do PWA)
+  // URL params (?q=termo ou ?cat=pc|manga|coupons)
   const urlParams = new URLSearchParams(window.location.search);
   const initialQ = urlParams.get("q");
   const initialCat = urlParams.get("cat");
-  if (initialCat && ["all", "pc", "manga"].includes(initialCat)) {
+  if (initialCat && ["all", "pc", "manga", "coupons"].includes(initialCat)) {
     state.category = initialCat;
-    tabsEl.querySelectorAll(".tab-btn").forEach((b) => {
-      b.classList.toggle("active", b.dataset.category === initialCat);
-    });
+    syncCategoryUI(initialCat);
   }
   if (initialQ && initialQ.trim().length >= 2) {
     searchInput.value = initialQ.trim();
@@ -585,6 +705,7 @@
   // --- PWA: Service Worker + Botão "Instalar App" em 1 clique ---
   const navInstallBtn = document.getElementById("nav-install-btn");
   const heroInstallBtn = document.getElementById("hero-install-btn");
+  const drawerInstallBtn = document.getElementById("drawer-install-btn");
   const iosTipEl = document.getElementById("ios-install-tip");
   const iosTipClose = document.getElementById("ios-tip-close");
 
@@ -599,15 +720,18 @@
     if (isStandalone) return;
     navInstallBtn?.classList.remove("hidden");
     heroInstallBtn?.classList.remove("hidden");
+    drawerInstallBtn?.classList.remove("hidden");
   }
 
   function hideInstallButtons() {
     navInstallBtn?.classList.add("hidden");
     heroInstallBtn?.classList.add("hidden");
+    drawerInstallBtn?.classList.add("hidden");
     iosTipEl?.classList.add("hidden");
   }
 
   async function triggerInstall() {
+    closeDrawer();
     if (deferredInstallPrompt) {
       deferredInstallPrompt.prompt();
       try {
@@ -623,6 +747,7 @@
     }
     if (isIOS && iosTipEl) {
       iosTipEl.classList.remove("hidden");
+      iosTipEl.scrollIntoView({ behavior: "smooth", block: "center" });
     }
   }
 
@@ -635,6 +760,7 @@
   window.addEventListener("appinstalled", () => {
     deferredInstallPrompt = null;
     hideInstallButtons();
+    showToast("✓ App DesconDrop instalado!");
   });
 
   if (isIOS && !isStandalone) {
@@ -643,6 +769,7 @@
 
   navInstallBtn?.addEventListener("click", triggerInstall);
   heroInstallBtn?.addEventListener("click", triggerInstall);
+  drawerInstallBtn?.addEventListener("click", triggerInstall);
   iosTipClose?.addEventListener("click", () => iosTipEl?.classList.add("hidden"));
 
   if ("serviceWorker" in navigator) {
@@ -652,5 +779,10 @@
   }
 
   checkHealth();
-  fetchItems({ append: false });
+  if (state.category === "coupons") {
+    filtersGroupEl?.classList.add("hidden");
+    fetchCoupons();
+  } else {
+    fetchItems({ append: false });
+  }
 })();

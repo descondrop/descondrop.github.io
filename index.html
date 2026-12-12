@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>DesconDrop — Comparador de Preços para PC Gamer e Mangás</title>
   <meta name="description" content="Compare preços em tempo real de placas de vídeo, hardware PC Gamer, periféricos e mangás nas principais lojas parceiras do Brasil e AliExpress." />
   <meta name="lomadee" content="2324685" />
@@ -15,81 +15,129 @@
   <link rel="icon" type="image/png" href="assets/favicon.png" />
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <meta name="theme-color" content="#141916" />
+  <meta name="theme-color" content="#101612" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="DesconDrop" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=5" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=6" />
 </head>
 <body>
-  <header>
+  <header class="site-header">
     <div class="container nav">
-      <a class="brand" href="index.html">
-        <img src="assets/icon128.png" alt="Logo DesconDrop" />
+      <a class="brand" href="./">
+        <img src="assets/icon128.png" alt="Logo DesconDrop" width="36" height="36" />
         <span>Descon<strong>Drop</strong></span>
       </a>
-      <nav class="nav-links">
+
+      <nav class="nav-links" aria-label="Navegação principal">
         <a href="#comparador">Comparador</a>
+        <a href="#comparador" data-open-coupons="true">Cupons</a>
         <a href="#como-funciona">Como funciona</a>
         <a href="#categorias">Categorias</a>
         <a href="privacidade.html">Privacidade</a>
       </nav>
+
       <div class="nav-right">
-        <span class="live-status" id="api-status-pill" title="Status da API ao vivo">
-          <i class="pulse-dot"></i>
-          <span id="api-status-text">Conectando...</span>
+        <span class="live-status" id="api-status-pill" title="Monitoramento de preços ao vivo">
+          <i class="pulse-dot" aria-hidden="true"></i>
+          <span id="api-status-text">Ao vivo</span>
         </span>
-        <button type="button" class="btn btn-install btn-sm hidden" id="nav-install-btn">Instalar App</button>
-        <a class="btn btn-primary btn-sm" href="#comparador">Buscar ofertas</a>
+        <button type="button" class="btn btn-install btn-sm hidden" id="nav-install-btn">⬇ Instalar App</button>
+        <a class="btn btn-primary btn-sm nav-cta-desktop" href="#comparador">Buscar ofertas</a>
+        <button
+          type="button"
+          class="menu-toggle"
+          id="mobile-menu-toggle"
+          aria-label="Abrir menu"
+          aria-expanded="false"
+          aria-controls="mobile-drawer"
+        >
+          <span></span>
+          <span></span>
+          <span></span>
+        </button>
+      </div>
+    </div>
+
+    <div class="mobile-drawer" id="mobile-drawer" hidden>
+      <div class="container mobile-drawer-inner">
+        <div class="mobile-drawer-links">
+          <a href="#comparador" class="drawer-link">🔥 Comparador de Ofertas</a>
+          <a href="#comparador" class="drawer-link" data-open-coupons="true">🎟️ Cupons Verificados</a>
+          <a href="#como-funciona" class="drawer-link">⚙️ Como funciona</a>
+          <a href="#categorias" class="drawer-link">🏷️ Categorias monitoradas</a>
+          <a href="privacidade.html" class="drawer-link">🔒 Política de Privacidade</a>
+        </div>
+        <div class="mobile-drawer-actions">
+          <a class="btn btn-telegram" href="https://t.me/descondrop" target="_blank" rel="noopener noreferrer">
+            ✈ Entrar no Telegram (@descondrop)
+          </a>
+          <button type="button" class="btn btn-install hidden" id="drawer-install-btn">⬇ Instalar App no Celular</button>
+        </div>
       </div>
     </div>
   </header>
 
   <main>
-    <section class="hero hero-compact">
+    <section class="hero">
       <div class="container hero-grid">
-        <div>
-          <div class="eyebrow">App Instalável (PWA) • PC, Android &amp; iPhone</div>
+        <div class="hero-copy">
+          <div class="eyebrow">
+            <span class="eyebrow-dot" aria-hidden="true"></span>
+            Ao vivo • Web, Android &amp; iPhone
+          </div>
           <h1>
-            Preço caiu? O <span class="accent-amber">Descon</span><span class="accent-lime">Drop</span> acha na hora.
+            Preço caiu? O <span class="brand-inline"><span class="accent-amber">Descon</span><span class="accent-lime">Drop</span></span> acha na hora.
           </h1>
           <p class="lead">
-            Compare preços reais de <strong>placas de vídeo, peças de PC Gamer, periféricos e mangás</strong>
-            em lojas parceiras do Brasil e AliExpress — grátis direto no navegador ou instalado como app em 1 clique.
+            Compare preços reais de <strong>placas de vídeo, peças PC Gamer, periféricos e mangás</strong>
+            no Brasil e AliExpress — sem taxas surpresa, sem login e 100% grátis.
           </p>
           <div class="hero-actions">
-            <a class="btn btn-primary" href="#comparador">Explorar drops ao vivo</a>
-            <a class="btn btn-telegram" href="https://t.me/descondrop" target="_blank" rel="noopener noreferrer">✈ Canal no Telegram</a>
+            <a class="btn btn-primary" href="#comparador">🔥 Explorar drops<span class="hide-mobile"> ao vivo</span></a>
+            <a class="btn btn-telegram" href="https://t.me/descondrop" target="_blank" rel="noopener noreferrer">✈ <span class="hide-mobile">Canal no </span>Telegram</a>
             <button type="button" class="btn btn-install hidden" id="hero-install-btn">⬇ Instalar App</button>
           </div>
           <div id="ios-install-tip" class="ios-tip hidden" role="status">
-            No iPhone/iPad: toque em <strong>Compartilhar (↑)</strong> no Safari e depois em <strong>"Adicionar à Tela de Início"</strong> para instalar o app!
+            <span>No iPhone/iPad: toque em <strong>Compartilhar (↑)</strong> no Safari e depois em <strong>"Adicionar à Tela de Início"</strong>!</span>
             <button type="button" id="ios-tip-close" aria-label="Fechar aviso">×</button>
           </div>
           <div class="hero-badges">
-            <span><i class="dot"></i> 100% gratuito</span>
-            <span><i class="dot"></i> Sem login e sem spam</span>
-            <span><i class="dot"></i> APIs oficiais de parceiros</span>
+            <span><i class="dot" aria-hidden="true"></i> 100% gratuito</span>
+            <span><i class="dot" aria-hidden="true"></i> Estoque BR sem taxa</span>
+            <span><i class="dot" aria-hidden="true"></i> Cupons verificados</span>
           </div>
         </div>
 
         <div class="hero-media">
           <div class="hero-frame">
-            <img src="assets/hero-banner.jpg" alt="Avião cargueiro DesconDrop lançando caixa de Mega Desconto com paraquedas" />
+            <img
+              src="assets/hero-banner.jpg"
+              alt="Avião cargueiro DesconDrop lançando caixa de Mega Desconto com paraquedas"
+              fetchpriority="high"
+            />
+            <div class="hero-frame-badge">
+              <span class="pulse-dot" aria-hidden="true"></span>
+              Drop verificado em tempo real
+            </div>
           </div>
-          <div class="preview-card" id="hero-highlight">
+
+          <a class="preview-card" id="hero-highlight" href="#comparador">
             <div class="preview-left">
-              <img src="assets/icon128.png" alt="Ícone DesconDrop" id="hero-highlight-img" referrerpolicy="no-referrer" />
+              <div class="preview-thumb-wrap">
+                <img src="assets/icon128.png" alt="Oferta em destaque" id="hero-highlight-img" referrerpolicy="no-referrer" />
+              </div>
               <div class="preview-info">
+                <span class="preview-kicker">DESTAQUE AGORA</span>
                 <div class="preview-title" id="hero-highlight-title">Carregando maior drop do momento...</div>
                 <div class="preview-sub" id="hero-highlight-sub">Buscando ofertas verificadas em tempo real</div>
               </div>
             </div>
             <span class="pill-drop" id="hero-highlight-pill">AO VIVO</span>
-          </div>
+          </a>
         </div>
       </div>
     </section>
@@ -98,7 +146,7 @@
       <div class="container">
         <div class="comparator-shell">
           <div class="comparator-head">
-            <div>
+            <div class="comparator-head-copy">
               <h2>Comparador de Preços Ao Vivo</h2>
               <p id="results-subtitle">Carregando ofertas verificadas de PC Gamer e Mangás...</p>
             </div>
@@ -111,14 +159,21 @@
           </div>
 
           <form id="web-search-form" class="search-bar" role="search">
-            <input
-              id="web-search-input"
-              type="search"
-              placeholder="Buscar peça, periférico ou mangá (ex.: placa de video, SSD NVMe, teclado mecanico, One Piece)..."
-              autocomplete="off"
-            />
-            <button type="button" id="web-search-clear" class="btn-clear hidden" aria-label="Limpar busca">×</button>
-            <button type="submit" class="btn btn-primary">Buscar</button>
+            <div class="search-input-wrap">
+              <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+              <input
+                id="web-search-input"
+                type="search"
+                placeholder="Buscar placa de vídeo, SSD, teclado, mangá..."
+                autocomplete="off"
+                enterkeyhint="search"
+              />
+              <button type="button" id="web-search-clear" class="btn-clear hidden" aria-label="Limpar busca">×</button>
+            </div>
+            <button type="submit" class="btn btn-primary search-submit">Buscar</button>
           </form>
 
           <div class="quick-chips" id="quick-chips" aria-label="Buscas populares">
@@ -134,10 +189,10 @@
 
           <div class="toolbar">
             <div class="tabs-group" id="web-tabs" role="tablist">
-              <button type="button" class="tab-btn active" data-category="all">Todos</button>
-              <button type="button" class="tab-btn" data-category="pc">PC Gamer</button>
-              <button type="button" class="tab-btn" data-category="manga">Mangás</button>
-              <button type="button" class="tab-btn tab-coupons" data-category="coupons">🎟️ Cupons</button>
+              <button type="button" class="tab-btn active" data-category="all" role="tab" aria-selected="true">🔥 Todos</button>
+              <button type="button" class="tab-btn" data-category="pc" role="tab" aria-selected="false">🖥️ PC Gamer</button>
+              <button type="button" class="tab-btn" data-category="manga" role="tab" aria-selected="false">📚 Mangás</button>
+              <button type="button" class="tab-btn tab-coupons" data-category="coupons" role="tab" aria-selected="false">🎟️ Cupons</button>
             </div>
 
             <div class="filters-group" id="web-filters-group">
@@ -176,7 +231,7 @@
       </div>
     </section>
 
-    <section id="como-funciona">
+    <section id="como-funciona" class="info-section">
       <div class="container">
         <div class="section-head">
           <h2>Como o DesconDrop funciona</h2>
@@ -184,58 +239,62 @@
         </div>
         <div class="grid-3">
           <article class="card">
-            <div class="step-num">1</div>
-            <h3>Busque no site ou navegue com a extensão</h3>
-            <p>Digite o modelo da peça de PC ou volume de mangá aqui no site — ou use a extensão no navegador pra receber avisos enquanto visita lojas compatíveis.</p>
+            <div class="step-num">01</div>
+            <h3>Busque no site ou receba no Telegram</h3>
+            <p>Digite a peça de PC ou volume de mangá no comparador — ou entre no canal <strong>@descondrop</strong> pra receber os melhores drops automaticamente.</p>
           </article>
           <article class="card">
-            <div class="step-num">2</div>
-            <h3>Comparação em tempo real via API oficial</h3>
-            <p>Nosso servidor consulta ofertas atualizadas em redes parceiras oficiais, filtra ruídos e compara preços do mesmo modelo entre lojas distintas.</p>
+            <div class="step-num">02</div>
+            <h3>Comparação real via API oficial</h3>
+            <p>Nosso servidor consulta ofertas atualizadas nas redes parceiras, filtra itens irrelevantes e separa estoque nacional sem imposto de importados.</p>
           </article>
           <article class="card">
-            <div class="step-num">3</div>
-            <h3>Você decide e compra direto na loja oficial</h3>
-            <p>Gostou do preço? Um clique leva você direto para a loja parceira finalizar a compra com total segurança e garantia oficial.</p>
+            <div class="step-num">03</div>
+            <h3>Compra segura direto na loja oficial</h3>
+            <p>Achou o menor preço? Um clique abre a página oficial da loja parceira pra finalizar com garantia e segurança total.</p>
           </article>
         </div>
       </div>
     </section>
 
-    <section id="categorias">
+    <section id="categorias" class="info-section">
       <div class="container">
         <div class="section-head">
           <h2>Foco onde o preço varia de verdade</h2>
-          <p>Em vez de poluir a tela com anúncios aleatórios, focamos em duas categorias onde acompanhar o preço faz diferença real no bolso.</p>
+          <p>Clique em qualquer tag abaixo pra buscar ofertas verificadas na hora.</p>
         </div>
         <div class="grid-2">
-          <article class="card">
+          <article class="card category-card">
+            <div class="cat-icon">🖥️</div>
             <h3>Hardware &amp; PC Gamer</h3>
-            <p>Monitore ofertas reais em componentes e periféricos para montar ou atualizar seu setup pagando menos.</p>
+            <p>Monitore ofertas reais em componentes e periféricos pra montar ou atualizar seu setup pagando menos.</p>
             <div class="tag-list">
-              <span class="tag">Placas de Vídeo (GPU)</span>
-              <span class="tag">Processadores</span>
-              <span class="tag">SSD NVMe</span>
-              <span class="tag">Memória RAM</span>
-              <span class="tag">Monitores Gamer</span>
-              <span class="tag">Teclados &amp; Mouses</span>
+              <button type="button" class="tag tag-btn" data-query="placa de video">Placas de Vídeo (GPU)</button>
+              <button type="button" class="tag tag-btn" data-query="processador ryzen">Processadores</button>
+              <button type="button" class="tag tag-btn" data-query="ssd nvme">SSD NVMe</button>
+              <button type="button" class="tag tag-btn" data-query="memoria ram">Memória RAM</button>
+              <button type="button" class="tag tag-btn" data-query="monitor gamer">Monitores Gamer</button>
+              <button type="button" class="tag tag-btn" data-query="teclado mecanico">Teclados &amp; Mouses</button>
             </div>
           </article>
-          <article class="card">
+          <article class="card category-card">
+            <div class="cat-icon">📚</div>
             <h3>Mangás, HQs &amp; Colecionáveis</h3>
-            <p>Encontre volumes avulsos, lançamentos e colecionáveis com desconto real pra completar sua estante sem pagar caro.</p>
+            <p>Encontre volumes avulsos, boxes e colecionáveis com desconto real pra completar sua estante sem pagar caro.</p>
             <div class="tag-list">
-              <span class="tag">One Piece &amp; Dragon Ball</span>
-              <span class="tag">Demon Slayer &amp; Berserk</span>
-              <span class="tag">Panini / JBC / NewPOP</span>
-              <span class="tag">Funkos &amp; Colecionáveis</span>
+              <button type="button" class="tag tag-btn" data-query="one piece">One Piece</button>
+              <button type="button" class="tag tag-btn" data-query="dragon ball">Dragon Ball</button>
+              <button type="button" class="tag tag-btn" data-query="demon slayer">Demon Slayer</button>
+              <button type="button" class="tag tag-btn" data-query="berserk">Berserk</button>
+              <button type="button" class="tag tag-btn" data-query="manga panini">Panini / JBC</button>
+              <button type="button" class="tag tag-btn" data-query="naruto">Naruto</button>
             </div>
           </article>
         </div>
       </div>
     </section>
 
-    <section id="transparencia">
+    <section id="transparencia" class="info-section">
       <div class="container">
         <div class="transparency">
           <div>
@@ -266,6 +325,33 @@
     </div>
   </footer>
 
-  <script src="app.js?v=4" defer></script>
+  <!-- Barra de navegação fixa estilo app nativo no celular -->
+  <nav class="mobile-bottom-nav" id="mobile-bottom-nav" aria-label="Navegação rápida mobile">
+    <button type="button" class="bnav-btn active" data-bnav-cat="all">
+      <span class="bnav-ico" aria-hidden="true">🔥</span>
+      <span>Drops</span>
+    </button>
+    <button type="button" class="bnav-btn" data-bnav-cat="pc">
+      <span class="bnav-ico" aria-hidden="true">🖥️</span>
+      <span>PC Gamer</span>
+    </button>
+    <button type="button" class="bnav-btn" data-bnav-cat="manga">
+      <span class="bnav-ico" aria-hidden="true">📚</span>
+      <span>Mangás</span>
+    </button>
+    <button type="button" class="bnav-btn" data-bnav-cat="coupons">
+      <span class="bnav-ico" aria-hidden="true">🎟️</span>
+      <span>Cupons</span>
+    </button>
+    <button type="button" class="bnav-btn" data-bnav-action="search">
+      <span class="bnav-ico" aria-hidden="true">🔍</span>
+      <span>Buscar</span>
+    </button>
+  </nav>
+
+  <button type="button" id="scroll-top-btn" class="scroll-top-btn hidden" aria-label="Voltar ao topo">↑</button>
+  <div id="dd-toast" class="dd-toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js?v=5" defer></script>
 </body>
 </html>
