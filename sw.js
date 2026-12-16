@@ -1,10 +1,16 @@
-const CACHE_NAME = "descondrop-pwa-v6";
+const CACHE_NAME = "descondrop-pwa-v8";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
   "./privacidade.html",
-  "./styles.css?v=7",
-  "./app.js?v=5",
+  "./categorias/pc-gamer.html",
+  "./categorias/placas-de-video.html",
+  "./categorias/perifericos-gamer.html",
+  "./categorias/ssds-e-memorias.html",
+  "./categorias/mangas.html",
+  "./categorias/mangas-seinen-e-classicos.html",
+  "./styles.css?v=9",
+  "./app.js?v=7",
   "./manifest.webmanifest",
   "./assets/favicon.png",
   "./assets/icon128.png",
@@ -46,7 +52,7 @@ self.addEventListener("fetch", (event) => {
   // Imagens locais: cache-first com atualização em segundo plano
   if (url.pathname.includes("/assets/")) {
     event.respondWith(
-      caches.match(req).then((cached) => {
+      caches.match(req, { ignoreSearch: true }).then((cached) => {
         const netFetch = fetch(req)
           .then((resp) => {
             if (resp && resp.ok) {
@@ -72,6 +78,10 @@ self.addEventListener("fetch", (event) => {
         }
         return resp;
       })
-      .catch(() => caches.match(req).then((cached) => cached || caches.match("./index.html")))
+      .catch(() =>
+        caches
+          .match(req, { ignoreSearch: true })
+          .then((cached) => cached || caches.match("./index.html", { ignoreSearch: true }))
+      )
   );
 });

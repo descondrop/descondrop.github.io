@@ -8,8 +8,8 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#0e1310",
-  "theme_color": "#0e1310",
+  "background_color": "#070a08",
+  "theme_color": "#070a08",
   "categories": ["shopping", "utilities"],
   "icons": [
     {
@@ -41,13 +41,13 @@
     {
       "name": "Ofertas PC Gamer",
       "short_name": "PC Gamer",
-      "url": "/?cat=pc#comparador",
+      "url": "/categorias/pc-gamer.html",
       "icons": [{ "src": "assets/icon-192.png", "sizes": "192x192" }]
     },
     {
       "name": "Ofertas Mangás",
       "short_name": "Mangás",
-      "url": "/?cat=manga#comparador",
+      "url": "/categorias/mangas.html",
       "icons": [{ "src": "assets/icon-192.png", "sizes": "192x192" }]
     }
   ]
