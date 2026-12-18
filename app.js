@@ -1069,7 +1069,7 @@
       .map((d) => {
         const drop = d.savings_percent > 0 ? `-${d.savings_percent}%` : "DROP";
         return `
-          <a class="ticker-item" href="${escapeHtml(d.affiliate_url)}" target="_blank" rel="noopener noreferrer">
+          <a class="ticker-item" href="${escapeHtml(d.affiliate_url)}" target="_blank" rel="noopener noreferrer" data-track-store="${escapeHtml(d.store || "")}" data-track-provider="${escapeHtml(d.source || "")}" data-track-title="${escapeHtml(d.title || "")}" data-track-price="${Number(d.best_price || 0)}">
             <span class="ticker-drop">${drop}</span>
             <span class="ticker-name">${escapeHtml(d.title)}</span>
             <span class="ticker-price">${formatBRL(d.best_price)}</span>
@@ -1140,6 +1140,10 @@
       cardEl.target = "_blank";
       cardEl.rel = "noopener noreferrer";
     }
+    cardEl.dataset.trackStore = String(item.store || "");
+    cardEl.dataset.trackProvider = String(item.source || "");
+    cardEl.dataset.trackTitle = String(item.title || "");
+    cardEl.dataset.trackPrice = String(Number(item.best_price || 0));
     state.heroPopulated = true;
   }
 
@@ -1236,7 +1240,7 @@
             .map(
               (o) => `
                 <div class="deal-sub-row">
-                  <a href="${escapeHtml(o.affiliate_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(o.store)} ↗</a>
+                  <a href="${escapeHtml(o.affiliate_url)}" target="_blank" rel="noopener noreferrer" data-track-store="${escapeHtml(o.store || "")}" data-track-provider="${escapeHtml(o.source || "")}" data-track-title="${escapeHtml(o.title || d.title || "")}" data-track-price="${Number(o.price || 0)}">${escapeHtml(o.store)} ↗</a>
                   <strong>${formatBRL(o.price)}</strong>
                 </div>`
             )
@@ -1248,7 +1252,7 @@
     const shareTitle = `${d.title} por ${formatBRL(d.best_price)} na ${d.store}`;
 
     return `
-      <article class="deal-card" data-niche="${escapeHtml(nicheKey)}" data-source="${escapeHtml(d.source || "")}" style="--stagger:${staggerMs}ms">
+      <article class="deal-card" data-niche="${escapeHtml(nicheKey)}" data-source="${escapeHtml(d.source || "")}" data-track-store="${escapeHtml(d.store || "")}" data-track-title="${escapeHtml(d.title || "")}" data-track-price="${Number(d.best_price || 0)}" style="--stagger:${staggerMs}ms">
         <div class="deal-media${d.image_url ? "" : " is-fallback"}">
           <div class="deal-stage">
             <div class="media-overlay-top">
@@ -1316,7 +1320,7 @@
       : "";
     const staggerMs = Math.min(idx, 7) * 35;
     return `
-      <article class="coupon-card" data-source="${escapeHtml(src)}" style="--stagger:${staggerMs}ms">
+      <article class="coupon-card" data-source="${escapeHtml(src)}" data-track-store="${escapeHtml(c.store || "")}" data-track-title="${escapeHtml(c.title || "")}" style="--stagger:${staggerMs}ms">
         <div class="coupon-top">
           <span class="coupon-store">🏪 ${escapeHtml(c.store)}${officialMark}</span>
           <span class="coupon-exp">${escapeHtml(expStr)}</span>
@@ -1632,6 +1636,9 @@
     state.query = clean;
     setSearchValue(clean);
     if (state.category === "coupons" && clean) state.category = "all";
+    if (clean.length >= 2) {
+      sendTrackEvent("search", { query: clean });
+    }
     fetchItems({ append: false });
     if (scroll) scrollToRadar(false);
   }
@@ -1805,11 +1812,114 @@
     if (cat) switchCategory(cat, { scroll: true });
   });
 
+  function detectTrafficChannel() {
+    try {
+      const qs = new URLSearchParams(window.location.search);
+      const utmSource = (qs.get("utm_source") || "").toLowerCase();
+      const utmMedium = (qs.get("utm_medium") || "").toLowerCase();
+      if (
+        qs.has("gclid") ||
+        qs.has("gad_source") ||
+        qs.has("gbraid") ||
+        qs.has("wbraid") ||
+        utmMedium === "cpc" ||
+        utmMedium === "paid" ||
+        utmSource === "google_ads"
+      ) {
+        return "google_ads";
+      }
+      const ref = (document.referrer || "").toLowerCase();
+      if (utmSource.includes("telegram") || ref.includes("t.me/") || ref.includes("telegram")) {
+        return "telegram";
+      }
+      if (
+        ref.includes("google.") ||
+        ref.includes("bing.com") ||
+        ref.includes("duckduckgo.com") ||
+        ref.includes("search.yahoo.") ||
+        ref.includes("ecosia.org")
+      ) {
+        return "organic";
+      }
+      if (!ref) return "direct";
+      try {
+        const refHost = new URL(ref).hostname.toLowerCase();
+        if (refHost === window.location.hostname.toLowerCase() || refHost.endsWith(".descondrop.com")) {
+          return "direct";
+        }
+      } catch (_err) {
+        return "direct";
+      }
+      return "referral";
+    } catch (_err) {
+      return "direct";
+    }
+  }
+
+  const TRAFFIC_CHANNEL = detectTrafficChannel();
+
+  function sendTrackEvent(eventType, details = {}) {
+    try {
+      const endpoint = `${API_ENDPOINTS[0]}/api/track`;
+      const payload = {
+        event: eventType,
+        page: String(window.location.pathname || "/").slice(0, 120),
+        channel: TRAFFIC_CHANNEL,
+      };
+      if (details.query) payload.query = String(details.query).slice(0, 100);
+      if (details.store) payload.store = String(details.store).slice(0, 60);
+      if (details.provider) payload.provider = String(details.provider).slice(0, 32);
+      if (details.title) payload.title = String(details.title).slice(0, 140);
+      if (details.coupon_code) payload.coupon_code = String(details.coupon_code).slice(0, 40);
+      const numPrice = Number(details.price);
+      if (Number.isFinite(numPrice) && numPrice > 0) payload.price = numPrice;
+
+      const body = JSON.stringify(payload);
+      if (typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
+        const sent = navigator.sendBeacon(endpoint, new Blob([body], { type: "text/plain;charset=UTF-8" }));
+        if (sent) return;
+      }
+      fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=UTF-8", "X-DD-Client": "web-v1" },
+        body,
+        keepalive: true,
+        credentials: "omit",
+      }).catch(() => {});
+    } catch (_err) {
+      // Never impact UX on telemetry errors
+    }
+  }
+
+  function extractTrackMeta(el) {
+    if (!el) return {};
+    const directStore = el.dataset?.trackStore;
+    if (directStore || el.dataset?.trackTitle) {
+      return {
+        store: el.dataset.trackStore || "",
+        provider: el.dataset.trackProvider || el.dataset.source || "",
+        title: el.dataset.trackTitle || "",
+        price: el.dataset.trackPrice ? Number(el.dataset.trackPrice) : undefined,
+      };
+    }
+    const card = el.closest?.(".deal-card, .coupon-card");
+    if (card) {
+      return {
+        store: card.dataset.trackStore || "",
+        provider: card.dataset.source || "",
+        title: card.dataset.trackTitle || "",
+        price: card.dataset.trackPrice ? Number(card.dataset.trackPrice) : undefined,
+      };
+    }
+    return {};
+  }
+
   let lastConversionAt = 0;
-  function trackOutboundConversion() {
+  function trackOutboundConversion(meta = {}) {
     const now = Date.now();
     if (now - lastConversionAt < 400) return;
     lastConversionAt = now;
+    sendTrackEvent("outbound_click", meta);
     if (typeof window.gtag === "function") {
       try {
         window.gtag("event", "conversion", {
@@ -1835,6 +1945,8 @@
     if (mini) {
       e.preventDefault();
       e.stopPropagation();
+      const meta = extractTrackMeta(mini);
+      sendTrackEvent("coupon_copy", { ...meta, coupon_code: mini.dataset.copy });
       copyText(mini.dataset.copy, `✓ Cupom ${mini.dataset.copy} copiado!`, mini);
       return;
     }
@@ -1844,13 +1956,17 @@
       e.stopPropagation();
       const code = couponPill.dataset.couponCode;
       const btn = couponPill.querySelector(".btn-copy-mini");
+      const meta = extractTrackMeta(couponPill);
+      sendTrackEvent("coupon_copy", { ...meta, coupon_code: code });
       copyText(code, `✓ Cupom ${code} copiado!`, btn);
       return;
     }
     const go = e.target.closest(".btn-copy-go");
     if (go) {
+      const meta = extractTrackMeta(go);
+      sendTrackEvent("coupon_copy", { ...meta, coupon_code: go.dataset.copy });
       copyText(go.dataset.copy, `✓ Cupom ${go.dataset.copy} copiado!`, go);
-      trackOutboundConversion();
+      trackOutboundConversion(meta);
       if (go.dataset.url) window.open(go.dataset.url, "_blank", "noopener,noreferrer");
       return;
     }
@@ -1867,21 +1983,26 @@
     }
     const outLink = e.target.closest('a[target="_blank"]');
     if (outLink) {
-      trackOutboundConversion();
+      trackOutboundConversion(extractTrackMeta(outLink));
     }
   });
 
   document.getElementById("hero-highlight")?.addEventListener("click", (e) => {
     const href = e.currentTarget?.getAttribute("href") || "";
-    if (href.startsWith("http")) trackOutboundConversion();
+    if (href.startsWith("http")) trackOutboundConversion(extractTrackMeta(e.currentTarget));
   });
 
   tickerTrack?.addEventListener("click", (e) => {
-    if (e.target.closest("a.ticker-item")) trackOutboundConversion();
+    const item = e.target.closest("a.ticker-item");
+    if (item) trackOutboundConversion(extractTrackMeta(item));
   });
 
   amazonSearchBtn?.addEventListener("click", () => {
-    trackOutboundConversion();
+    trackOutboundConversion({
+      store: "Amazon BR",
+      provider: "amazon",
+      title: state.query ? `Busca Amazon: ${state.query}` : "Ofertas Amazon BR",
+    });
   });
 
   // Tasteful Desktop Cursor Spotlight on Deal Cards
@@ -2004,6 +2125,7 @@
   }
 
   // Boot
+  sendTrackEvent("pageview");
   checkHealth();
   fetchItems({ append: false });
 })();
