@@ -27,11 +27,13 @@
 
   const PLATFORMS = [
     { id: "all", label: "Todas" },
+    { id: "awin", label: "KaBuM!" },
     { id: "shopee", label: "Shopee BR" },
     { id: "aliexpress", label: "AliExpress" },
     { id: "lomadee", label: "Lojas BR" },
     { id: "amazon", label: "Amazon BR" },
   ];
+  const PROVIDER_LABELS = Object.fromEntries(PLATFORMS.map((p) => [p.id, p.label]));
   const VALID_PROVIDERS = new Set(PLATFORMS.map((p) => p.id));
   const VALID_ORIGINS = new Set(["all", "br", "intl"]);
 
@@ -665,8 +667,7 @@
       chips.push({ key: "niche", label: NICHE_MAP[state.niche]?.label || state.niche });
     }
     if (state.provider !== "all") {
-      const p = PLATFORMS.find((x) => x.id === state.provider);
-      chips.push({ key: "provider", label: p ? p.label : state.provider });
+      chips.push({ key: "provider", label: PROVIDER_LABELS[state.provider] || state.provider });
     }
     if (state.store) chips.push({ key: "store", label: `Loja: ${state.store}` });
     if (state.origin !== "all") {
@@ -808,7 +809,8 @@
     if (storeNorm && TRUSTED_OFFICIAL_STORES.some((s) => storeNorm.includes(s))) {
       return true;
     }
-    return String(item.source || "").toLowerCase() === "lomadee";
+    const src = String(item.source || "").toLowerCase();
+    return src === "lomadee" || src === "awin";
   }
 
   function updateAvailableStores(data, fallbackItems = []) {
@@ -847,7 +849,10 @@
         } else if (entry && typeof entry === "object") {
           const name = entry.name || entry.store;
           const cnt = entry.count !== undefined && entry.count !== null ? Number(entry.count) : null;
-          addStore(name, Number.isFinite(cnt) ? cnt : null, Boolean(entry.is_official || entry.is_official_store));
+          const isOff =
+            Boolean(entry.is_official || entry.is_official_store) ||
+            TRUSTED_OFFICIAL_STORES.some((s) => normalizeText(name).includes(s));
+          addStore(name, Number.isFinite(cnt) ? cnt : null, isOff);
         }
       });
     } else if (Array.isArray(fallbackItems) && fallbackItems.length) {
@@ -862,7 +867,7 @@
         };
         push(item.store, isOfficialStoreItem(item));
         if (Array.isArray(item.offers)) {
-          item.offers.forEach((o) => push(o.store, false));
+          item.offers.forEach((o) => push(o.store, isOfficialStoreItem(o)));
         }
       });
     }
@@ -985,7 +990,14 @@
         const parts = [];
         if (discountText) parts.push(discountText);
         if (minSpendText) parts.push(minSpendText);
-        const meta = parts.join(" · ") || String(pci.raw_text || "Cupom AliExpress").trim();
+        const srcNorm = String(d?.source || "").toLowerCase();
+        const defaultCouponMeta =
+          srcNorm === "awin"
+            ? "Cupom KaBuM!"
+            : srcNorm === "aliexpress"
+            ? "Cupom AliExpress"
+            : "Cupom ativo verificado";
+        const meta = parts.join(" · ") || String(pci.raw_text || defaultCouponMeta).trim();
         return {
           code,
           meta,
@@ -1025,9 +1037,27 @@
 
   function hasShopeePixHint(d) {
     if (!d) return false;
+    const src = String(d.source || "").toLowerCase();
+    if (src && src !== "shopee") return false;
     if (d.pix_coupon_hint === true) return true;
     if (d.pix_coupon_hint === false) return false;
-    return String(d.source || "").toLowerCase() === "shopee";
+    return src === "shopee";
+  }
+
+  function hasDirectPixPrice(d) {
+    if (!d) return false;
+    const src = String(d.source || "").toLowerCase();
+    if (src === "shopee") return false;
+    if (src === "awin") return true;
+    const promo = normalizeText(d.promo_tag);
+    return promo.includes("pix");
+  }
+
+  function formatCouponExpiry(raw) {
+    if (!raw) return "Ativo verificado";
+    const dt = new Date(raw);
+    if (Number.isNaN(dt.getTime())) return "Ativo verificado";
+    return `Até ${dt.toLocaleDateString("pt-BR")}`;
   }
 
   // Live Marquee Ticker
@@ -1127,9 +1157,16 @@
         ? `<span class="origin-badge br">🇧🇷 Sem taxa</span>`
         : `<span class="origin-badge intl" title="Sujeito a impostos de importação">🌍 Importado</span>`;
 
+    const hasDirectPix = hasDirectPixPrice(d);
+    const promoTagClean = String(d.promo_tag || "").trim();
+    const promoTagNorm = normalizeText(promoTagClean);
+    const isRedundantOfficialPixTag =
+      hasDirectPix &&
+      promoTagNorm.includes("pix") &&
+      (promoTagNorm.includes("loja oficial") || promoTagNorm === "pix" || promoTagNorm === "preco no pix");
     const promoHtml =
-      d.promo_tag && d.promo_tag !== "Estoque BR"
-        ? `<span class="promo-pill">🔥 ${escapeHtml(d.promo_tag)}</span>`
+      promoTagClean && promoTagClean !== "Estoque BR" && !isRedundantOfficialPixTag
+        ? `<span class="promo-pill">🔥 ${escapeHtml(promoTagClean)}</span>`
         : `<span></span>`;
 
     const nicheKey = d.niche || "";
@@ -1153,7 +1190,7 @@
 
     const isOfficial = isOfficialStoreItem(d);
     const officialTagHtml = isOfficial
-      ? `<span class="official-store-tag" title="Loja Oficial ou Parceira Verificada">✓ Oficial</span>`
+      ? `<span class="official-store-tag" title="Loja Oficial ou Parceira Verificada">✓ Loja Oficial</span>`
       : "";
 
     const coupon = extractDealCoupon(d);
@@ -1176,6 +1213,10 @@
       couponHtml || shopeePixHtml
         ? `<div class="deal-perks">${couponHtml}${shopeePixHtml}</div>`
         : "";
+
+    const directPixHtml = hasDirectPix
+      ? `<span class="pix-price-tag" title="Valor à vista no Pix informado pela loja oficial">Preço no Pix</span>`
+      : "";
 
     const hasOld = d.reference_price && d.reference_price > d.best_price;
     const savedVal = hasOld ? Math.round(d.reference_price - d.best_price) : 0;
@@ -1249,7 +1290,10 @@
             <div class="price-block">
               <div>
                 ${oldRowHtml}
-                <div class="deal-now">${formatBRL(d.best_price)}</div>
+                <div class="price-now-row">
+                  <div class="deal-now">${formatBRL(d.best_price)}</div>
+                  ${directPixHtml}
+                </div>
               </div>
             </div>
             <a class="btn btn-primary deal-cta" href="${escapeHtml(d.affiliate_url)}" target="_blank" rel="noopener noreferrer">Ver oferta ↗</a>
@@ -1261,14 +1305,20 @@
   }
 
   function buildCouponCardHtml(c, idx) {
-    const expStr = c.expires_at
-      ? `Até ${new Date(c.expires_at).toLocaleDateString("pt-BR")}`
-      : "Ativo verificado";
+    const expStr = formatCouponExpiry(c.expires_at);
+    const src = String(c.source || "").toLowerCase();
+    const isOfficialCoupon =
+      src === "awin" ||
+      src === "lomadee" ||
+      TRUSTED_OFFICIAL_STORES.some((s) => normalizeText(c.store).includes(s));
+    const officialMark = isOfficialCoupon
+      ? `<span class="official-store-tag" title="Cupom de Loja Oficial">✓ Oficial</span>`
+      : "";
     const staggerMs = Math.min(idx, 7) * 35;
     return `
-      <article class="coupon-card" style="--stagger:${staggerMs}ms">
+      <article class="coupon-card" data-source="${escapeHtml(src)}" style="--stagger:${staggerMs}ms">
         <div class="coupon-top">
-          <span class="coupon-store">🏪 ${escapeHtml(c.store)}</span>
+          <span class="coupon-store">🏪 ${escapeHtml(c.store)}${officialMark}</span>
           <span class="coupon-exp">${escapeHtml(expStr)}</span>
         </div>
         <h3 class="coupon-title">${escapeHtml(c.title)}</h3>

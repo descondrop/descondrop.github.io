@@ -2422,6 +2422,13 @@ input[type="number"] {
   color: var(--lime-bright);
 }
 
+.price-now-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
 .deal-now {
   font-family: var(--font-display);
   font-size: 1.44rem;
@@ -2430,6 +2437,23 @@ input[type="number"] {
   color: var(--amber-bright);
   letter-spacing: -0.025em;
   line-height: 1.05;
+}
+
+.pix-price-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  color: #7dd3fc;
+  font-family: var(--font-mono);
+  font-size: 0.67rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.25;
+  white-space: nowrap;
 }
 
 .deal-cta {
@@ -2532,6 +2556,10 @@ input[type="number"] {
   text-align: right;
 }
 
+.deals-grid.view-list .price-now-row {
+  justify-content: flex-end;
+}
+
 .deals-grid.view-list .deal-subs {
   width: 100%;
 }
@@ -2559,6 +2587,10 @@ input[type="number"] {
 }
 
 .coupon-store {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
   font-weight: 800;
   color: var(--text);
 }
