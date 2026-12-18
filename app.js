@@ -26,15 +26,24 @@
   const VALID_NICHES = new Set(["all", ...ALL_NICHES.map((n) => n.id)]);
 
   const PLATFORMS = [
-    { id: "all", label: "Todas" },
-    { id: "awin", label: "KaBuM!" },
-    { id: "shopee", label: "Shopee BR" },
-    { id: "aliexpress", label: "AliExpress" },
-    { id: "lomadee", label: "Lojas BR" },
-    { id: "amazon", label: "Amazon BR" },
+    { id: "all", label: "Todas", provider: "all", store: "" },
+    { id: "kabum", label: "KaBuM!", provider: "awin", store: "KaBuM!" },
+    { id: "gigantec", label: "Gigantec", provider: "awin", store: "Gigantec" },
+    { id: "shopee", label: "Shopee BR", provider: "shopee", store: "" },
+    { id: "aliexpress", label: "AliExpress", provider: "aliexpress", store: "" },
+    { id: "lomadee", label: "Lojas BR", provider: "lomadee", store: "" },
+    { id: "amazon", label: "Amazon BR", provider: "amazon", store: "" },
   ];
-  const PROVIDER_LABELS = Object.fromEntries(PLATFORMS.map((p) => [p.id, p.label]));
-  const VALID_PROVIDERS = new Set(PLATFORMS.map((p) => p.id));
+  const PLATFORM_MAP = Object.fromEntries(PLATFORMS.map((p) => [p.id, p]));
+  const PROVIDER_LABELS = {
+    all: "Todas",
+    awin: "KaBuM! & Gigantec",
+    shopee: "Shopee BR",
+    aliexpress: "AliExpress",
+    lomadee: "Lojas BR",
+    amazon: "Amazon BR",
+  };
+  const VALID_PROVIDERS = new Set(["all", "awin", "shopee", "aliexpress", "lomadee", "amazon"]);
   const VALID_ORIGINS = new Set(["all", "br", "intl"]);
 
   const SORT_OPTIONS = [
@@ -107,7 +116,7 @@
   };
 
   const TRUSTED_OFFICIAL_STORES = [
-    "pichau", "kabum", "terabyte", "terabyteshop", "amazon", "mundos infinitos",
+    "pichau", "kabum", "gigantec", "terabyte", "terabyteshop", "amazon", "mundos infinitos",
     "leitura", "livrarias curitiba", "panini", "jbc", "newpop", "magalu",
     "magazine luiza", "casas bahia", "fast shop", "shopinfo", "lenovo", "pcyes",
     "logitech", "redragon", "hyperx", "corsair", "kingston", "asus", "msi",
@@ -290,7 +299,7 @@
         <div class="platform-pills" id="web-provider-pills">
           ${PLATFORMS.map(
             (p) =>
-              `<button type="button" class="plat-pill${p.id === "all" ? " active" : ""}" data-provider="${p.id}">${p.label}</button>`
+              `<button type="button" class="plat-pill${p.id === "all" ? " active" : ""}" data-platform="${p.id}" data-provider="${p.provider}" data-store="${escapeHtml(p.store)}">${p.label}</button>`
           ).join("")}
         </div>
       </div>
@@ -657,6 +666,16 @@
     }
   }
 
+  function resolveActivePlatformId() {
+    if (state.provider === "awin") {
+      const st = normalizeText(state.store);
+      if (st === "kabum!" || st === "kabum") return "kabum";
+      if (st === "gigantec") return "gigantec";
+      return "";
+    }
+    return state.provider;
+  }
+
   function getActiveFiltersList() {
     const chips = [];
     if (state.query) chips.push({ key: "query", label: `Busca: "${state.query}"` });
@@ -666,10 +685,15 @@
     if (state.niche !== "all" && state.niche !== baseNiche) {
       chips.push({ key: "niche", label: NICHE_MAP[state.niche]?.label || state.niche });
     }
-    if (state.provider !== "all") {
-      chips.push({ key: "provider", label: PROVIDER_LABELS[state.provider] || state.provider });
+    const activePlatId = resolveActivePlatformId();
+    if (activePlatId === "kabum" || activePlatId === "gigantec") {
+      chips.push({ key: "platform_store", label: PLATFORM_MAP[activePlatId].label });
+    } else {
+      if (state.provider !== "all") {
+        chips.push({ key: "provider", label: PROVIDER_LABELS[state.provider] || state.provider });
+      }
+      if (state.store) chips.push({ key: "store", label: `Loja: ${state.store}` });
     }
-    if (state.store) chips.push({ key: "store", label: `Loja: ${state.store}` });
     if (state.origin !== "all") {
       chips.push({ key: "origin", label: state.origin === "br" ? "🇧🇷 Brasil (Sem taxa)" : "🌍 Importados" });
     }
@@ -739,8 +763,9 @@
     });
 
     // Platforms
+    const activePlatId = resolveActivePlatformId();
     providerPillsEl?.querySelectorAll(".plat-pill").forEach((b) => {
-      b.classList.toggle("active", b.dataset.provider === state.provider);
+      b.classList.toggle("active", Boolean(activePlatId) && b.dataset.platform === activePlatId);
     });
 
     // Store trigger label
@@ -991,9 +1016,12 @@
         if (discountText) parts.push(discountText);
         if (minSpendText) parts.push(minSpendText);
         const srcNorm = String(d?.source || "").toLowerCase();
+        const storeClean = String(d?.store || "").trim();
         const defaultCouponMeta =
           srcNorm === "awin"
-            ? "Cupom KaBuM!"
+            ? storeClean
+              ? `Cupom ${storeClean}`
+              : "Cupom Loja Oficial"
             : srcNorm === "aliexpress"
             ? "Cupom AliExpress"
             : "Cupom ativo verificado";
@@ -1048,9 +1076,12 @@
     if (!d) return false;
     const src = String(d.source || "").toLowerCase();
     if (src === "shopee") return false;
-    if (src === "awin") return true;
+    const storeNorm = normalizeText(d.store);
+    if (storeNorm.includes("gigantec")) return false;
     const promo = normalizeText(d.promo_tag);
-    return promo.includes("pix");
+    if (promo.includes("pix")) return true;
+    if (src === "awin" && storeNorm.includes("kabum")) return true;
+    return false;
   }
 
   function formatCouponExpiry(raw) {
@@ -1162,12 +1193,14 @@
         : `<span class="origin-badge intl" title="Sujeito a impostos de importação">🌍 Importado</span>`;
 
     const hasDirectPix = hasDirectPixPrice(d);
+    const isOfficial = isOfficialStoreItem(d);
     const promoTagClean = String(d.promo_tag || "").trim();
     const promoTagNorm = normalizeText(promoTagClean);
     const isRedundantOfficialPixTag =
-      hasDirectPix &&
-      promoTagNorm.includes("pix") &&
-      (promoTagNorm.includes("loja oficial") || promoTagNorm === "pix" || promoTagNorm === "preco no pix");
+      (hasDirectPix &&
+        promoTagNorm.includes("pix") &&
+        (promoTagNorm.includes("loja oficial") || promoTagNorm === "pix" || promoTagNorm === "preco no pix")) ||
+      (isOfficial && promoTagNorm === "loja oficial");
     const promoHtml =
       promoTagClean && promoTagClean !== "Estoque BR" && !isRedundantOfficialPixTag
         ? `<span class="promo-pill">🔥 ${escapeHtml(promoTagClean)}</span>`
@@ -1192,7 +1225,6 @@
       ? `<span class="deal-social">${socialParts.join(" · ")}</span>`
       : "";
 
-    const isOfficial = isOfficialStoreItem(d);
     const officialTagHtml = isOfficial
       ? `<span class="official-store-tag" title="Loja Oficial ou Parceira Verificada">✓ Loja Oficial</span>`
       : "";
@@ -1521,7 +1553,13 @@
         updateAvailableStores(respData, items);
 
         // Auto-reset stale store cleanly so user is NEVER trapped at 0 results when switching niche/category/search
-        if (state.store && !autoResetGuard) {
+        // Keep explicit KaBuM! / Gigantec platform pill selections strictly isolated so stores never mix!
+        const isDedicatedAwinStorePill =
+          state.provider === "awin" &&
+          (normalizeText(state.store) === "kabum!" ||
+            normalizeText(state.store) === "kabum" ||
+            normalizeText(state.store) === "gigantec");
+        if (state.store && !autoResetGuard && !isDedicatedAwinStorePill) {
           const selNorm = normalizeText(state.store);
           const stillAvailable = state.availableStores.some(
             (st) => normalizeText(st.name) === selNorm
@@ -1714,7 +1752,15 @@
   providerPillsEl?.addEventListener("click", (e) => {
     const btn = e.target.closest(".plat-pill");
     if (!btn) return;
-    state.provider = VALID_PROVIDERS.has(btn.dataset.provider) ? btn.dataset.provider : "all";
+    const plat = PLATFORM_MAP[btn.dataset.platform];
+    if (plat) {
+      state.provider = plat.provider;
+      state.store = plat.store;
+    } else {
+      state.provider = VALID_PROVIDERS.has(btn.dataset.provider) ? btn.dataset.provider : "all";
+      state.store = btn.dataset.store || "";
+    }
+    if (storeSearchInput) storeSearchInput.value = "";
     fetchItems({ append: false });
   });
 
@@ -1765,6 +1811,7 @@
     if (k === "query") { state.query = ""; setSearchValue(""); }
     else if (k === "category") state.category = baseCategory;
     else if (k === "niche") state.niche = baseNiche;
+    else if (k === "platform_store") { state.provider = "all"; state.store = ""; }
     else if (k === "provider") state.provider = "all";
     else if (k === "store") state.store = "";
     else if (k === "origin") state.origin = "all";
@@ -2005,6 +2052,16 @@
     });
   });
 
+  document.querySelectorAll("[data-track-ext='edge']").forEach((extBtn) => {
+    extBtn.addEventListener("click", () => {
+      sendTrackEvent("outbound_click", {
+        store: "Microsoft Edge Add-ons",
+        provider: "extension",
+        title: "Extensão DesconDrop - Microsoft Edge",
+      });
+    });
+  });
+
   // Tasteful Desktop Cursor Spotlight on Deal Cards
   if (!prefersReducedMotion() && window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
     resultsEl?.addEventListener("pointermove", (e) => {
@@ -2034,8 +2091,8 @@
   const urlParams = new URLSearchParams(window.location.search);
   const pCat = urlParams.get("cat");
   const pNiche = urlParams.get("niche");
-  const pProv = urlParams.get("provider");
-  const pStore = urlParams.get("store");
+  const pProvRaw = (urlParams.get("provider") || "").trim().toLowerCase();
+  const pStoreRaw = (urlParams.get("store") || "").trim();
   const pOrig = urlParams.get("origin");
   const pMin = sanitizePriceBound(urlParams.get("min_price"));
   const pMax = sanitizePriceBound(urlParams.get("max_price"));
@@ -2046,8 +2103,21 @@
 
   if (pCat && VALID_CATEGORIES.has(pCat)) state.category = pCat;
   if (pNiche && VALID_NICHES.has(pNiche)) state.niche = pNiche;
-  if (pProv && VALID_PROVIDERS.has(pProv)) state.provider = pProv;
-  if (pStore) state.store = pStore.trim();
+  if (pProvRaw === "kabum" || pProvRaw === "kabum!") {
+    state.provider = "awin";
+    state.store = "KaBuM!";
+  } else if (pProvRaw === "gigantec") {
+    state.provider = "awin";
+    state.store = "Gigantec";
+  } else if (pProvRaw && VALID_PROVIDERS.has(pProvRaw)) {
+    state.provider = pProvRaw;
+  }
+  if (pStoreRaw) {
+    const stNorm = normalizeText(pStoreRaw);
+    if (stNorm === "kabum" || stNorm === "kabum!") state.store = "KaBuM!";
+    else if (stNorm === "gigantec") state.store = "Gigantec";
+    else state.store = pStoreRaw;
+  }
   if (pOrig && VALID_ORIGINS.has(pOrig)) state.origin = pOrig;
   if (pMin) state.minPrice = pMin;
   if (pMax) state.maxPrice = pMax;
@@ -2120,7 +2190,7 @@
 
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register(`${assetPrefix}sw.js`).catch(() => {});
+      navigator.serviceWorker.register(`${assetPrefix}sw.js?v=12`).catch(() => {});
     });
   }
 
