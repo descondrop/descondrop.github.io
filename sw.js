@@ -1,4 +1,4 @@
-const CACHE_NAME = "descondrop-pwa-v8";
+const CACHE_NAME = "descondrop-pwa-v9";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
