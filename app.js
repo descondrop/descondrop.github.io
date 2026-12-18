@@ -99,9 +99,26 @@
     total: 0,
     hasMore: false,
     loading: false,
-    knownStores: [],
+    availableStores: [],
     tickerPopulated: false,
+    heroPopulated: false,
   };
+
+  const TRUSTED_OFFICIAL_STORES = [
+    "pichau", "kabum", "terabyte", "terabyteshop", "amazon", "mundos infinitos",
+    "leitura", "livrarias curitiba", "panini", "jbc", "newpop", "magalu",
+    "magazine luiza", "casas bahia", "fast shop", "shopinfo", "lenovo", "pcyes",
+    "logitech", "redragon", "hyperx", "corsair", "kingston", "asus", "msi",
+    "gigabyte", "galax", "asrock", "samsung", "lg", "acer", "aoc", "dell",
+    "benq", "razer", "cooler master", "deepcool", "nzxt", "xpg", "adata",
+    "crucial", "sandisk", "western digital", "seagate", "intel", "amd",
+    "nvidia", "epomaker", "akko", "keychron", "attack shark", "mchose",
+    "comix", "martins fontes", "loja oficial", "shopee oficial",
+  ];
+
+  const HERO_FILLER_RE = /\b(semi[\s-]?mecanico|membrana|adaptador|cabo|conector|extensor|hub usb|pasta termica|suporte|mousepad|mouse pad|adesivo|pelicula|capa|case|keycap|tecla avulsa|chaveiro|caneca|funko|pelucia|camiseta|almofada|poster|quadro|kit teclado e mouse|cooler fan|ventoinha|fan \d+mm|knup|exbom|multilaser|bright|hoopson|lehmox|hayom|tomate|k-mex)\b/i;
+
+  const HERO_HEAVYWEIGHT_RE = /\b(rtx\s?\d{3,4}|rx\s?\d{3,4}|radeon|geforce|ryzen\s?[579]|core\s?i[579]|ssd\s?nvme|m\.2|pcie|ddr[45]|monitor\s?gamer|144hz|165hz|180hz|240hz|oled|ips|water\s?cooler|fonte\s?\d{3,4}w|80\s?plus|placa[\s-]?mae|b550|b650|x670|z790|box\s?manga|edicao de luxo|berserk|vagabond|one piece|akira|monster|vinland saga|death note)\b/i;
 
   let requestSeq = 0;
   let activeAbortController = null;
@@ -164,21 +181,42 @@
 
   function copyText(text, toastMsg, btnEl) {
     if (!text) return;
-    const orig = btnEl?.textContent || "";
+    if (btnEl && !btnEl.dataset.origLabel) {
+      btnEl.dataset.origLabel = btnEl.textContent || "Copiar";
+    }
+    const orig = btnEl?.dataset.origLabel || "";
     const finish = () => {
       showToast(toastMsg || "✓ Copiado!");
       if (!btnEl) return;
-      btnEl.textContent = "✓ Copiado";
+      clearTimeout(Number(btnEl.dataset.copyTimer || 0));
+      btnEl.textContent = "✓ Copiado!";
       btnEl.classList.add("copied");
-      setTimeout(() => {
+      const timerId = setTimeout(() => {
         btnEl.textContent = orig;
         btnEl.classList.remove("copied");
       }, 1700);
+      btnEl.dataset.copyTimer = String(timerId);
+    };
+    const fallbackCopy = () => {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+      } catch (_err) {
+        // ignore fallback copy errors
+      }
+      finish();
     };
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(finish).catch(finish);
+      navigator.clipboard.writeText(text).then(finish).catch(fallbackCopy);
     } else {
-      finish();
+      fallbackCopy();
     }
   }
 
@@ -256,14 +294,17 @@
       </div>
 
       <div class="f-block" data-hide-on-coupons="1">
-        <div class="f-label">Loja específica</div>
+        <div class="f-label">
+          <span>Loja específica</span>
+          <span class="f-label-count hidden" id="store-count-pill"></span>
+        </div>
         <div class="dd-popover-wrap" id="store-popover-wrap">
           <button type="button" class="dd-trigger" id="store-trigger" aria-expanded="false" aria-haspopup="listbox">
             <span class="dd-trigger-label" id="store-trigger-label">Todas as lojas</span>
             <svg class="dd-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
           </button>
           <div class="dd-menu hidden" id="store-menu" role="listbox">
-            <input type="search" class="dd-menu-search" id="store-search-input" placeholder="Buscar loja (ex: Pichau, Kabum)..." autocomplete="off" />
+            <input type="search" class="dd-menu-search" id="store-search-input" placeholder="Filtrar loja disponível..." autocomplete="off" />
             <div class="dd-menu-list" id="store-menu-list"></div>
           </div>
         </div>
@@ -334,6 +375,7 @@
 
   const storeTrigger = document.getElementById("store-trigger");
   const storeTriggerLabel = document.getElementById("store-trigger-label");
+  const storeCountPill = document.getElementById("store-count-pill");
   const storeMenu = document.getElementById("store-menu");
   const storeSearchInput = document.getElementById("store-search-input");
   const storeMenuList = document.getElementById("store-menu-list");
@@ -474,26 +516,48 @@
     fetchItems({ append: false });
   });
 
-  // Store Search Popover Wiring
+  // Store Search Popover Wiring (Dynamic Active-Context Stores)
   function renderStoreList(filterTerm = "") {
     if (!storeMenuList) return;
     const norm = normalizeText(filterTerm);
-    const items = state.knownStores.filter((st) => !norm || normalizeText(st).includes(norm));
+    const items = state.availableStores.filter((st) => !norm || normalizeText(st.name).includes(norm));
+    const selectedNorm = normalizeText(state.store);
 
-    const html = [
-      `<button type="button" class="dd-option${!state.store ? " selected" : ""}" data-store="" role="option">
-         <span>Todas as lojas</span>
-         <span class="dd-check">✓</span>
+    const rows = [
+      `<button type="button" class="dd-option${!state.store ? " selected" : ""}" data-store="" role="option" aria-selected="${!state.store}">
+         <span class="dd-option-name">Todas as lojas</span>
+         <span class="dd-option-right">
+           ${state.availableStores.length ? `<span class="dd-opt-count">${state.availableStores.length}</span>` : ""}
+           <span class="dd-check">✓</span>
+         </span>
        </button>`,
-      ...items.slice(0, 80).map(
-        (st) => `
-          <button type="button" class="dd-option${state.store === st ? " selected" : ""}" data-store="${escapeHtml(st)}" role="option">
-            <span>${escapeHtml(st)}</span>
-            <span class="dd-check">✓</span>
-          </button>`
-      ),
-    ].join("");
-    storeMenuList.innerHTML = html;
+    ];
+
+    if (items.length) {
+      items.slice(0, 80).forEach((st) => {
+        const isSel = Boolean(selectedNorm && normalizeText(st.name) === selectedNorm);
+        const officialMark = st.is_official ? ` <span class="official-store-tag" title="Loja Oficial">✓</span>` : "";
+        const countBadge =
+          typeof st.count === "number" && st.count > 0
+            ? `<span class="dd-opt-count">${st.count}</span>`
+            : "";
+        rows.push(`
+          <button type="button" class="dd-option${isSel ? " selected" : ""}" data-store="${escapeHtml(st.name)}" role="option" aria-selected="${isSel}">
+            <span class="dd-option-name">${escapeHtml(st.name)}${officialMark}</span>
+            <span class="dd-option-right">
+              ${countBadge}
+              <span class="dd-check">✓</span>
+            </span>
+          </button>`);
+      });
+    } else {
+      const emptyMsg = norm
+        ? `Nenhuma loja para "${escapeHtml(filterTerm)}"`
+        : "Nenhuma loja disponível neste filtro";
+      rows.push(`<div class="dd-menu-empty">${emptyMsg}</div>`);
+    }
+
+    storeMenuList.innerHTML = rows.join("");
   }
 
   storeTrigger?.addEventListener("click", (e) => {
@@ -504,7 +568,16 @@
       renderStoreList(storeSearchInput?.value || "");
       storeMenu.classList.remove("hidden");
       storeTrigger.setAttribute("aria-expanded", "true");
-      setTimeout(() => storeSearchInput?.focus(), 20);
+      if (window.innerWidth > 1040) {
+        setTimeout(() => storeSearchInput?.focus(), 20);
+      } else {
+        setTimeout(() => {
+          storeMenu.scrollIntoView({
+            behavior: prefersReducedMotion() ? "auto" : "smooth",
+            block: "nearest",
+          });
+        }, 20);
+      }
     }
   });
 
@@ -516,6 +589,7 @@
     const opt = e.target.closest(".dd-option");
     if (!opt) return;
     state.store = opt.dataset.store || "";
+    if (storeSearchInput) storeSearchInput.value = "";
     syncAllControlStates();
     closeAllPopovers();
     fetchItems({ append: false });
@@ -723,14 +797,237 @@
     syncAmazonLink();
   }
 
-  function updateStoreFacets(stores) {
-    if (!Array.isArray(stores) || !stores.length) return;
-    const merged = new Set(state.knownStores);
-    stores.forEach((s) => {
-      const clean = String(s || "").trim();
-      if (clean) merged.add(clean);
+  function isOfficialStoreItem(item) {
+    if (!item) return false;
+    if (item.is_official_store === true) return true;
+    const promo = normalizeText(item.promo_tag);
+    if (promo.includes("loja oficial") || promo.includes("oficial") || promo.includes("big save")) {
+      return true;
+    }
+    const storeNorm = normalizeText(item.store);
+    if (storeNorm && TRUSTED_OFFICIAL_STORES.some((s) => storeNorm.includes(s))) {
+      return true;
+    }
+    return String(item.source || "").toLowerCase() === "lomadee";
+  }
+
+  function updateAvailableStores(data, fallbackItems = []) {
+    const rawList =
+      (Array.isArray(data?.available_stores) && data.available_stores) ||
+      (Array.isArray(data?.facets?.available_stores) && data.facets.available_stores) ||
+      (Array.isArray(data?.facets?.stores) && data.facets.stores) ||
+      null;
+
+    const byNorm = new Map();
+
+    const addStore = (name, count = null, isOfficial = false) => {
+      const clean = String(name || "").trim();
+      if (!clean) return;
+      if (typeof count === "number" && count <= 0) return;
+      const key = normalizeText(clean);
+      const prev = byNorm.get(key);
+      if (prev) {
+        if (typeof count === "number") {
+          prev.count = (prev.count || 0) + count;
+        }
+        prev.is_official = prev.is_official || Boolean(isOfficial);
+      } else {
+        byNorm.set(key, {
+          name: clean,
+          count: typeof count === "number" ? count : null,
+          is_official: Boolean(isOfficial),
+        });
+      }
+    };
+
+    if (rawList && rawList.length) {
+      rawList.forEach((entry) => {
+        if (typeof entry === "string") {
+          addStore(entry, null, TRUSTED_OFFICIAL_STORES.some((s) => normalizeText(entry).includes(s)));
+        } else if (entry && typeof entry === "object") {
+          const name = entry.name || entry.store;
+          const cnt = entry.count !== undefined && entry.count !== null ? Number(entry.count) : null;
+          addStore(name, Number.isFinite(cnt) ? cnt : null, Boolean(entry.is_official || entry.is_official_store));
+        }
+      });
+    } else if (Array.isArray(fallbackItems) && fallbackItems.length) {
+      fallbackItems.forEach((item) => {
+        const seenInCard = new Set();
+        const push = (stName, officialFlag) => {
+          const clean = String(stName || "").trim();
+          const norm = normalizeText(clean);
+          if (!clean || seenInCard.has(norm)) return;
+          seenInCard.add(norm);
+          addStore(clean, 1, officialFlag);
+        };
+        push(item.store, isOfficialStoreItem(item));
+        if (Array.isArray(item.offers)) {
+          item.offers.forEach((o) => push(o.store, false));
+        }
+      });
+    }
+
+    state.availableStores = Array.from(byNorm.values()).sort((a, b) => {
+      const ca = typeof a.count === "number" ? a.count : -1;
+      const cb = typeof b.count === "number" ? b.count : -1;
+      if (cb !== ca) return cb - ca;
+      return a.name.localeCompare(b.name, "pt-BR");
     });
-    state.knownStores = Array.from(merged).sort((a, b) => a.localeCompare(b, "pt-BR"));
+
+    if (storeCountPill) {
+      if (state.availableStores.length > 0) {
+        storeCountPill.textContent = `${state.availableStores.length} ${state.availableStores.length === 1 ? "loja" : "lojas"}`;
+        storeCountPill.classList.remove("hidden");
+      } else {
+        storeCountPill.classList.add("hidden");
+      }
+    }
+
+    if (storeMenu && !storeMenu.classList.contains("hidden")) {
+      renderStoreList(storeSearchInput?.value || "");
+    }
+  }
+
+  function scoreHeroCandidate(item) {
+    if (!item) return -9999;
+    const price = Number(item.best_price || 0);
+    const pct = Number(item.savings_percent || 0);
+    const ref = Number(item.reference_price || 0);
+    const savedBrl = Number(item.savings_brl || (ref > price ? ref - price : 0));
+    const sales = Number(item.sales_count || 0);
+    const official = isOfficialStoreItem(item);
+    const normTitle = normalizeText(item.title);
+    const isFiller = HERO_FILLER_RE.test(normTitle);
+    const isHeavy = HERO_HEAVYWEIGHT_RE.test(normTitle);
+    const hasImg = Boolean(item.image_url && String(item.image_url).trim());
+    const niche = String(item.niche || "");
+    const isManga = item.category === "manga";
+
+    let score = Math.min(pct, 55) * 1.15;
+
+    // Incorporate backend hero_score signal if provided
+    if (typeof item.hero_score === "number" && Number.isFinite(item.hero_score)) {
+      score += item.hero_score * 0.45;
+    } else if (typeof item.quality_score === "number" && Number.isFinite(item.quality_score)) {
+      score += Math.min(item.quality_score, 100) * 0.14;
+    }
+
+    // Heavyweight category & ticket value curation
+    if (niche === "gpu") score += price >= 800 ? 52 : 18;
+    else if (niche === "cpu" || niche === "monitor") score += price >= 400 ? 40 : 14;
+    else if (niche === "storage" || niche === "hardware_other") score += price >= 180 ? 28 : 8;
+    else if (niche === "peripherals") {
+      if (price >= 160 && !isFiller) score += 22;
+      else if (price < 90) score -= 28;
+    } else if (isManga) {
+      if (price >= 55) score += 26;
+      else if (price >= 28) score += 10;
+      else score -= 12;
+    }
+
+    if (!isManga) {
+      if (price >= 700 && price <= 5500) score += 28;
+      else if (price >= 220 && price < 700) score += 18;
+      else if (price >= 120 && price < 220) score += 8;
+      else if (price < 80) score -= 54;
+    }
+
+    if (savedBrl >= 300) score += 24;
+    else if (savedBrl >= 120) score += 16;
+    else if (savedBrl >= 45) score += 9;
+
+    if (official) score += 32;
+    if (item.is_local_br) score += 16;
+    if (Number(item.stores_compared || 1) > 1) score += 14;
+    if (sales >= 200) score += 10;
+    else if (sales >= 30) score += 5;
+    if (isHeavy) score += 18;
+    score += hasImg ? 22 : -45;
+    if (isFiller) score -= 75;
+
+    return score;
+  }
+
+  function pickHeroDrop(items, featuredDeal = null) {
+    const pool = [];
+    const seen = new Set();
+    const pushCand = (c) => {
+      if (!c || typeof c !== "object") return;
+      const key = c.canonical_key || `${c.title}|${c.store}|${c.best_price}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      pool.push(c);
+    };
+    pushCand(featuredDeal);
+    if (Array.isArray(items)) items.forEach(pushCand);
+    if (!pool.length) return null;
+
+    const qualityPool = pool.filter((c) => {
+      const price = Number(c.best_price || 0);
+      const isFiller = HERO_FILLER_RE.test(normalizeText(c.title));
+      const hasImg = Boolean(c.image_url && String(c.image_url).trim());
+      const minTicket = c.category === "manga" ? 40 : 95;
+      return !isFiller && hasImg && price >= minTicket;
+    });
+
+    const candidates = qualityPool.length ? qualityPool : pool;
+    candidates.sort((a, b) => scoreHeroCandidate(b) - scoreHeroCandidate(a));
+    return candidates[0] || null;
+  }
+
+  function extractDealCoupon(d) {
+    const pci = d?.promo_code_info;
+    if (pci && typeof pci === "object") {
+      const code = String(pci.code || pci.promo_code || "").trim();
+      if (code) {
+        const discountText = String(pci.discount_text || pci.code_value || "").trim();
+        const minSpendText = String(pci.min_spend_text || pci.code_mini_spend || "").trim();
+        const parts = [];
+        if (discountText) parts.push(discountText);
+        if (minSpendText) parts.push(minSpendText);
+        const meta = parts.join(" · ") || String(pci.raw_text || "Cupom AliExpress").trim();
+        return {
+          code,
+          meta,
+          title: `Cupom ${code}${meta ? ` — ${meta}` : ""}`,
+        };
+      }
+    }
+
+    if (d?.coupon && typeof d.coupon === "object" && d.coupon.code) {
+      const code = String(d.coupon.code).trim();
+      if (code) {
+        const discountText = String(d.coupon.discount_text || "").trim();
+        const minSpendVal = d.coupon.min_spend_text || (d.coupon.min_spend ? `acima de ${formatBRL(d.coupon.min_spend)}` : "");
+        const parts = [];
+        if (discountText) parts.push(discountText);
+        if (minSpendVal) parts.push(String(minSpendVal));
+        const meta = parts.join(" · ") || String(d.coupon.title || "").trim();
+        return {
+          code,
+          meta,
+          title: d.coupon.title || `Cupom ${code}`,
+        };
+      }
+    }
+
+    if (d?.coupon_code && String(d.coupon_code).trim()) {
+      const code = String(d.coupon_code).trim();
+      return {
+        code,
+        meta: "Cupom ativo verificado",
+        title: `Cupom ${code}`,
+      };
+    }
+
+    return null;
+  }
+
+  function hasShopeePixHint(d) {
+    if (!d) return false;
+    if (d.pix_coupon_hint === true) return true;
+    if (d.pix_coupon_hint === false) return false;
+    return String(d.source || "").toLowerCase() === "shopee";
   }
 
   // Live Marquee Ticker
@@ -761,7 +1058,9 @@
   function updateHeroHighlight(item) {
     if (!item) return;
     const cardEl = document.getElementById("hero-highlight");
+    if (!cardEl) return;
     const imgEl = document.getElementById("hero-highlight-img");
+    const thumbWrap = imgEl?.closest(".feat-thumb");
     const titleEl = document.getElementById("hero-highlight-title");
     const nowEl = document.getElementById("hero-highlight-now");
     const oldEl = document.getElementById("hero-highlight-old");
@@ -779,21 +1078,39 @@
       }
     }
     if (storeEl) {
-      const ratingTxt = item.rating ? ` • ⭐ ${item.rating}` : "";
-      storeEl.textContent = `${item.store}${ratingTxt}`;
+      const ratingTxt = item.rating ? ` • ⭐ ${escapeHtml(item.rating)}` : "";
+      const officialBadge = isOfficialStoreItem(item)
+        ? `<span class="official-store-tag">✓ Oficial</span>`
+        : "";
+      storeEl.innerHTML = `${officialBadge}<span class="feat-store-text">${escapeHtml(item.store)}${ratingTxt}</span>`;
     }
     if (pillEl) {
-      pillEl.textContent = item.savings_percent > 0 ? `-${item.savings_percent}% DROP` : "MENOR PREÇO";
+      pillEl.textContent = item.savings_percent > 0 ? `-${item.savings_percent}% DROP` : "OFERTA DESTAQUE";
     }
-    if (imgEl && item.image_url) {
-      imgEl.src = item.image_url;
-      imgEl.addEventListener("error", () => { imgEl.src = fallbackIconUrl; }, { once: true });
+    if (imgEl) {
+      if (item.image_url) {
+        thumbWrap?.classList.remove("is-fallback");
+        imgEl.src = item.image_url;
+        imgEl.alt = item.title || "Oferta em destaque";
+        imgEl.addEventListener(
+          "error",
+          () => {
+            imgEl.src = fallbackIconUrl;
+            thumbWrap?.classList.add("is-fallback");
+          },
+          { once: true }
+        );
+      } else {
+        imgEl.src = fallbackIconUrl;
+        thumbWrap?.classList.add("is-fallback");
+      }
     }
-    if (cardEl && item.affiliate_url) {
+    if (item.affiliate_url) {
       cardEl.href = item.affiliate_url;
       cardEl.target = "_blank";
       cardEl.rel = "noopener noreferrer";
     }
+    state.heroPopulated = true;
   }
 
   // Build AAA Vertical Showcase Product Card
@@ -834,13 +1151,31 @@
       ? `<span class="deal-social">${socialParts.join(" · ")}</span>`
       : "";
 
-    const couponHtml = d.coupon
+    const isOfficial = isOfficialStoreItem(d);
+    const officialTagHtml = isOfficial
+      ? `<span class="official-store-tag" title="Loja Oficial ou Parceira Verificada">✓ Oficial</span>`
+      : "";
+
+    const coupon = extractDealCoupon(d);
+    const couponHtml = coupon
       ? `
-        <div class="deal-coupon">
-          <span title="${escapeHtml(d.coupon.title)}">🎟️ <strong>${escapeHtml(d.coupon.code)}</strong></span>
-          <button type="button" class="btn-copy-mini" data-copy="${escapeHtml(d.coupon.code)}">Copiar</button>
+        <div class="deal-coupon" data-coupon-code="${escapeHtml(coupon.code)}" title="${escapeHtml(coupon.title)}">
+          <div class="deal-coupon-info">
+            <span class="deal-coupon-code-line">🎟️ <strong>${escapeHtml(coupon.code)}</strong></span>
+            ${coupon.meta ? `<span class="deal-coupon-meta">${escapeHtml(coupon.meta)}</span>` : ""}
+          </div>
+          <button type="button" class="btn-copy-mini" data-copy="${escapeHtml(coupon.code)}" aria-label="Copiar cupom ${escapeHtml(coupon.code)}">Copiar</button>
         </div>`
       : "";
+
+    const shopeePixHtml = hasShopeePixHint(d)
+      ? `<div class="shopee-pix-badge" title="Confira cupons de frete grátis e desconto no Pix direto no app da Shopee"><span aria-hidden="true">⚡</span><span>Cupom/Pix no app</span></div>`
+      : "";
+
+    const perksHtml =
+      couponHtml || shopeePixHtml
+        ? `<div class="deal-perks">${couponHtml}${shopeePixHtml}</div>`
+        : "";
 
     const hasOld = d.reference_price && d.reference_price > d.best_price;
     const savedVal = hasOld ? Math.round(d.reference_price - d.best_price) : 0;
@@ -872,20 +1207,22 @@
     const shareTitle = `${d.title} por ${formatBRL(d.best_price)} na ${d.store}`;
 
     return `
-      <article class="deal-card" style="--stagger:${staggerMs}ms">
+      <article class="deal-card" data-niche="${escapeHtml(nicheKey)}" data-source="${escapeHtml(d.source || "")}" style="--stagger:${staggerMs}ms">
         <div class="deal-media${d.image_url ? "" : " is-fallback"}">
-          <div class="media-overlay-top">
-            <span class="drop-badge${hotClass}">${dropText}</span>
-            ${originHtml}
-          </div>
-          <a href="${escapeHtml(d.affiliate_url)}" target="_blank" rel="noopener noreferrer" style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;">
-            <img class="deal-img" src="${escapeHtml(d.image_url || fallbackIconUrl)}" alt="${escapeHtml(d.title)}" loading="lazy" referrerpolicy="no-referrer" />
-          </a>
-          <div class="media-overlay-bottom">
-            ${promoHtml}
-            <button type="button" class="btn-share-icon" data-share-text="${escapeHtml(shareTitle)}" data-share-url="${escapeHtml(d.affiliate_url)}" title="Compartilhar oferta" aria-label="Compartilhar oferta">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
-            </button>
+          <div class="deal-stage">
+            <div class="media-overlay-top">
+              <span class="drop-badge${hotClass}">${dropText}</span>
+              ${originHtml}
+            </div>
+            <a class="deal-stage-link" href="${escapeHtml(d.affiliate_url)}" target="_blank" rel="noopener noreferrer">
+              <img class="deal-img" src="${escapeHtml(d.image_url || fallbackIconUrl)}" alt="${escapeHtml(d.title)}" loading="lazy" referrerpolicy="no-referrer" />
+            </a>
+            <div class="media-overlay-bottom">
+              ${promoHtml}
+              <button type="button" class="btn-share-icon" data-share-text="${escapeHtml(shareTitle)}" data-share-url="${escapeHtml(d.affiliate_url)}" title="Compartilhar oferta" aria-label="Compartilhar oferta">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -899,10 +1236,13 @@
               <a href="${escapeHtml(d.affiliate_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(d.title)}</a>
             </h3>
             <div class="deal-store-row">
-              <span class="deal-store-name">${escapeHtml(d.store)}</span>
+              <span class="deal-store-wrap">
+                <span class="deal-store-name">${escapeHtml(d.store)}</span>
+                ${officialTagHtml}
+              </span>
               ${d.stores_compared > 1 ? `<span class="stores-pill">${d.stores_compared} lojas</span>` : `<span>Verificada</span>`}
             </div>
-            ${couponHtml}
+            ${perksHtml}
           </div>
 
           <div class="deal-footer">
@@ -1010,6 +1350,7 @@
           liveCount > 0 ? `${liveCount.toLocaleString("pt-BR")} drops` : "Ao vivo";
       }
       statusPillEl?.classList.remove("offline");
+      statusPillEl?.classList.add("online");
       if (counterEl && liveCount > 0) {
         counterEl.textContent =
           couponsCount > 0
@@ -1018,6 +1359,7 @@
       }
     } catch (_err) {
       if (statusTextEl) statusTextEl.textContent = "Reconectando";
+      statusPillEl?.classList.remove("online");
       statusPillEl?.classList.add("offline");
     }
   }
@@ -1052,7 +1394,7 @@
     }
   }
 
-  async function fetchItems({ append = false } = {}) {
+  async function fetchItems({ append = false, autoResetGuard = false } = {}) {
     if (state.category === "coupons") {
       await fetchCoupons();
       return;
@@ -1099,25 +1441,47 @@
       let items = [];
       let total = 0;
       let hasMore = false;
+      let featuredDeal = null;
+      let respData = null;
 
       if (state.query) {
         qs.set("q", state.query);
         if (state.category !== "all") qs.set("category", state.category);
         if (subtitleEl) subtitleEl.textContent = `Buscando "${state.query}" no radar...`;
-        const data = await apiFetchJson(`/api/compare?${qs.toString()}`, activeAbortController.signal);
+        respData = await apiFetchJson(`/api/compare?${qs.toString()}`, activeAbortController.signal);
         if (seq !== requestSeq) return;
-        items = Array.isArray(data.products) ? data.products : [];
-        total = Number(data.total_products || items.length);
-        hasMore = Boolean(data.has_more);
-        updateStoreFacets(data.facets?.stores);
+        items = Array.isArray(respData.products) ? respData.products : [];
+        total = Number(respData.total_products || items.length);
+        hasMore = Boolean(respData.has_more);
       } else {
         qs.set("category", state.category);
-        const data = await apiFetchJson(`/api/deals?${qs.toString()}`, activeAbortController.signal);
+        respData = await apiFetchJson(`/api/deals?${qs.toString()}`, activeAbortController.signal);
         if (seq !== requestSeq) return;
-        items = Array.isArray(data.deals) ? data.deals : [];
-        total = Number(data.total || items.length);
-        hasMore = Boolean(data.has_more);
-        updateStoreFacets(data.facets?.stores);
+        items = Array.isArray(respData.deals) ? respData.deals : [];
+        total = Number(respData.total || items.length);
+        hasMore = Boolean(respData.has_more);
+        featuredDeal = respData.featured_deal || null;
+      }
+
+      if (!append) {
+        updateAvailableStores(respData, items);
+
+        // Auto-reset stale store cleanly so user is NEVER trapped at 0 results when switching niche/category/search
+        if (state.store && !autoResetGuard) {
+          const selNorm = normalizeText(state.store);
+          const stillAvailable = state.availableStores.some(
+            (st) => normalizeText(st.name) === selNorm
+          );
+          if (!stillAvailable && (state.availableStores.length > 0 || !items.length)) {
+            const oldStore = state.store;
+            state.store = "";
+            if (storeSearchInput) storeSearchInput.value = "";
+            showToast(`"${oldStore}" sem ofertas aqui — exibindo todas as lojas`);
+            state.loading = false;
+            await fetchItems({ append: false, autoResetGuard: true });
+            return;
+          }
+        }
       }
 
       if (!append && !items.length) {
@@ -1158,9 +1522,17 @@
         }
       }
 
-      if (!append && items[0]) {
-        if (state.category === "all" && state.origin === "all" && !state.query) {
-          updateHeroHighlight(items[0]);
+      if (!append && (items.length || featuredDeal)) {
+        const isDefaultHomeFeed =
+          state.category === "all" &&
+          state.niche === "all" &&
+          state.origin === "all" &&
+          state.provider === "all" &&
+          !state.store &&
+          !state.query;
+        if (isDefaultHomeFeed || !state.heroPopulated) {
+          const heroPick = pickHeroDrop(items, featuredDeal);
+          if (heroPick) updateHeroHighlight(heroPick);
         }
         populateTicker(items);
       }
@@ -1411,7 +1783,18 @@
     }
     const mini = e.target.closest(".btn-copy-mini");
     if (mini) {
+      e.preventDefault();
+      e.stopPropagation();
       copyText(mini.dataset.copy, `✓ Cupom ${mini.dataset.copy} copiado!`, mini);
+      return;
+    }
+    const couponPill = e.target.closest(".deal-coupon[data-coupon-code]");
+    if (couponPill) {
+      e.preventDefault();
+      e.stopPropagation();
+      const code = couponPill.dataset.couponCode;
+      const btn = couponPill.querySelector(".btn-copy-mini");
+      copyText(code, `✓ Cupom ${code} copiado!`, btn);
       return;
     }
     const go = e.target.closest(".btn-copy-go");
