@@ -4,6 +4,7 @@
     "https://43.157.187.122.sslip.io",
   ];
   const AMAZON_TAG = "descondrop-20";
+  const GOOGLE_ADS_OUTBOUND_SEND_TO = "AW-18641721657/dCY4CN2w8s4dELmyiLlF";
   const PAGE_SIZE = 12;
 
   const VALID_CATEGORIES = new Set(["all", "pc", "manga", "coupons"]);
@@ -1382,7 +1383,26 @@
     if (cat) switchCategory(cat, { scroll: true });
   });
 
-  // Delegated clicks inside results (Copy coupon, Share deal, Empty reset)
+  let lastConversionAt = 0;
+  function trackOutboundConversion() {
+    const now = Date.now();
+    if (now - lastConversionAt < 400) return;
+    lastConversionAt = now;
+    if (typeof window.gtag === "function") {
+      try {
+        window.gtag("event", "conversion", {
+          send_to: GOOGLE_ADS_OUTBOUND_SEND_TO,
+          value: 1.0,
+          currency: "BRL",
+          transport_type: "beacon",
+        });
+      } catch (_err) {
+        // ignore tracking errors
+      }
+    }
+  }
+
+  // Delegated clicks inside results (Copy coupon, Share deal, Outbound conversion, Empty reset)
   resultsEl?.addEventListener("click", (e) => {
     const resetEmpty = e.target.closest("[data-empty-reset]");
     if (resetEmpty) {
@@ -1397,6 +1417,7 @@
     const go = e.target.closest(".btn-copy-go");
     if (go) {
       copyText(go.dataset.copy, `✓ Cupom ${go.dataset.copy} copiado!`, go);
+      trackOutboundConversion();
       if (go.dataset.url) window.open(go.dataset.url, "_blank", "noopener,noreferrer");
       return;
     }
@@ -1409,7 +1430,25 @@
       } else {
         copyText(`🔥 ${txt}\n${url}`, "✓ Oferta copiada pra compartilhar!");
       }
+      return;
     }
+    const outLink = e.target.closest('a[target="_blank"]');
+    if (outLink) {
+      trackOutboundConversion();
+    }
+  });
+
+  document.getElementById("hero-highlight")?.addEventListener("click", (e) => {
+    const href = e.currentTarget?.getAttribute("href") || "";
+    if (href.startsWith("http")) trackOutboundConversion();
+  });
+
+  tickerTrack?.addEventListener("click", (e) => {
+    if (e.target.closest("a.ticker-item")) trackOutboundConversion();
+  });
+
+  amazonSearchBtn?.addEventListener("click", () => {
+    trackOutboundConversion();
   });
 
   // Tasteful Desktop Cursor Spotlight on Deal Cards
