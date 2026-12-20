@@ -5,6 +5,7 @@
   const EDGE_EXTENSION_URL =
     "https://microsoftedge.microsoft.com/addons/detail/ejifabgcjnmlibonbahcldfiohmpihen";
   const EDGE_INVITE_DISMISS_KEY = "dd_edge_invite_dismissed_v1";
+  const RECENT_SEARCHES_KEY = "dd_recent_searches_v1";
   const PAGE_SIZE = 12;
   const MULTI_STORE_BATCH_SIZE = 50;
 
@@ -1957,6 +1958,7 @@
     setSearchValue(clean);
     if (state.category === "coupons" && clean) state.category = "all";
     if (clean.length >= 2) {
+      saveRecentSearch(clean);
       sendTrackEvent("search", { query: clean });
     }
     fetchItems({ append: false });
@@ -1981,16 +1983,59 @@
     fetchItems({ append: false });
   }
 
-  // Smart Instant Autocomplete (PC Gamer & Mangás + In-Memory Titles — ZERO extra API calls)
+  // Smart Rich Autocomplete (Hybrid Instant + Live /api/suggest with Product Thumbnails, Prices & Recent History)
+  const suggestResultCache = new Map();
+
+  function loadRecentSearches() {
+    try {
+      const raw = window.localStorage?.getItem(RECENT_SEARCHES_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(parsed)) return [];
+      return parsed
+        .map((s) => String(s || "").trim())
+        .filter((s) => s.length >= 2 && s.length <= 80)
+        .slice(0, 4);
+    } catch (_err) {
+      return [];
+    }
+  }
+
+  function saveRecentSearch(term) {
+    const clean = String(term || "").trim();
+    if (clean.length < 2 || clean.length > 80) return;
+    try {
+      const prev = loadRecentSearches();
+      const normClean = normalizeText(clean);
+      const next = [clean, ...prev.filter((x) => normalizeText(x) !== normClean)].slice(0, 4);
+      window.localStorage?.setItem(RECENT_SEARCHES_KEY, JSON.stringify(next));
+    } catch (_err) {
+      // ignore storage quota/privacy mode errors
+    }
+  }
+
+  function removeRecentSearch(term) {
+    try {
+      const normTerm = normalizeText(term);
+      const next = loadRecentSearches().filter((x) => normalizeText(x) !== normTerm);
+      window.localStorage?.setItem(RECENT_SEARCHES_KEY, JSON.stringify(next));
+    } catch (_err) {
+      // ignore
+    }
+  }
+
   function highlightMatchHtml(label, rawInput) {
     const text = String(label || "");
     const q = String(rawInput || "").trim();
     if (!q) return escapeHtml(text);
-    const normLabel = normalizeText(text);
-    const firstToken = normalizeText(q).split(/\s+/).filter(Boolean)[0] || "";
-    if (!firstToken) return escapeHtml(text);
+    const tokens = Array.from(
+      new Set(
+        normalizeText(q)
+          .split(/\s+/)
+          .filter((tk) => tk.length >= 2)
+      )
+    );
+    if (!tokens.length) return escapeHtml(text);
 
-    // Map normalized indices back to original characters safely
     const origIdxMap = [];
     let builtNorm = "";
     for (let i = 0; i < text.length; i += 1) {
@@ -2003,17 +2048,47 @@
         builtNorm += chNorm[k];
       }
     }
-    const pos = (builtNorm || normLabel).indexOf(firstToken);
-    if (pos < 0 || pos >= origIdxMap.length) return escapeHtml(text);
-    const startOrig = origIdxMap[pos];
-    const endNormPos = Math.min(origIdxMap.length - 1, pos + firstToken.length - 1);
-    const endOrig = origIdxMap[endNormPos] + 1;
-    return `${escapeHtml(text.slice(0, startOrig))}<mark class="ac-mark">${escapeHtml(
-      text.slice(startOrig, endOrig)
-    )}</mark>${escapeHtml(text.slice(endOrig))}`;
+    if (!builtNorm || !origIdxMap.length) return escapeHtml(text);
+
+    const ranges = [];
+    tokens.forEach((tk) => {
+      let from = 0;
+      while (from < builtNorm.length) {
+        const pos = builtNorm.indexOf(tk, from);
+        if (pos < 0 || pos >= origIdxMap.length) break;
+        const startOrig = origIdxMap[pos];
+        const endNormPos = Math.min(origIdxMap.length - 1, pos + tk.length - 1);
+        const endOrig = origIdxMap[endNormPos] + 1;
+        ranges.push([startOrig, endOrig]);
+        from = pos + tk.length;
+        if (ranges.length >= 8) break;
+      }
+    });
+    if (!ranges.length) return escapeHtml(text);
+
+    ranges.sort((a, b) => a[0] - b[0]);
+    const merged = [ranges[0]];
+    for (let i = 1; i < ranges.length; i += 1) {
+      const last = merged[merged.length - 1];
+      if (ranges[i][0] <= last[1]) {
+        last[1] = Math.max(last[1], ranges[i][1]);
+      } else {
+        merged.push(ranges[i]);
+      }
+    }
+
+    let htmlOut = "";
+    let cursor = 0;
+    merged.forEach(([s, e]) => {
+      if (s > cursor) htmlOut += escapeHtml(text.slice(cursor, s));
+      htmlOut += `<mark class="ac-mark">${escapeHtml(text.slice(s, e))}</mark>`;
+      cursor = e;
+    });
+    if (cursor < text.length) htmlOut += escapeHtml(text.slice(cursor));
+    return htmlOut;
   }
 
-  function computeAutocompleteItems(rawInput) {
+  function computeLocalTermSuggestions(rawInput) {
     const norm = normalizeText(rawInput);
     const tokens = norm.split(/\s+/).filter(Boolean);
     const activeCat = state.category === "pc" || state.category === "manga" ? state.category : "all";
@@ -2025,16 +2100,17 @@
           : activeCat === "manga"
           ? POPULAR_SEARCH_TERMS.filter((t) => t.cat === "manga")
           : [
-              POPULAR_SEARCH_TERMS[0], // RTX 4060
-              POPULAR_SEARCH_TERMS[19], // One Piece
-              POPULAR_SEARCH_TERMS[5], // Ryzen 5 5600
-              POPULAR_SEARCH_TERMS[20], // Berserk
-              POPULAR_SEARCH_TERMS[9], // SSD NVMe 1TB
-              POPULAR_SEARCH_TERMS[22], // Demon Slayer
-              POPULAR_SEARCH_TERMS[15], // Monitor Gamer 144Hz
-              POPULAR_SEARCH_TERMS[29], // Box Mangá
+              POPULAR_SEARCH_TERMS[0],
+              POPULAR_SEARCH_TERMS[19],
+              POPULAR_SEARCH_TERMS[5],
+              POPULAR_SEARCH_TERMS[20],
+              POPULAR_SEARCH_TERMS[9],
+              POPULAR_SEARCH_TERMS[22],
+              POPULAR_SEARCH_TERMS[15],
+              POPULAR_SEARCH_TERMS[29],
             ].filter(Boolean);
-      return orderedPopular.slice(0, 8).map((t) => ({
+      return orderedPopular.slice(0, 6).map((t) => ({
+        kind: "term",
         label: t.label,
         query: t.label,
         cat: t.cat,
@@ -2056,6 +2132,7 @@
       if (activeCat !== "all" && t.cat === activeCat) rank += 15;
       seenLabels.add(tNorm);
       scored.push({
+        kind: "term",
         label: t.label,
         query: t.label,
         cat: t.cat,
@@ -2074,6 +2151,7 @@
       else if (entry.norm.split(/\s+/).some((w) => w.startsWith(tokens[0]))) rank += 16;
       if (activeCat !== "all" && entry.cat === activeCat) rank += 10;
       scored.push({
+        kind: "term",
         label: entry.label,
         query: entry.query,
         cat: entry.cat,
@@ -2084,7 +2162,7 @@
     });
 
     scored.sort((a, b) => b.rank - a.rank || a.label.localeCompare(b.label, "pt-BR"));
-    return scored.slice(0, 8);
+    return scored.slice(0, 4);
   }
 
   function attachAutocomplete(formEl, inputEl, listboxId, { scrollOnSelect = false } = {}) {
@@ -2095,7 +2173,7 @@
       listbox.id = listboxId;
       listbox.className = "search-suggest hidden";
       listbox.setAttribute("role", "listbox");
-      listbox.setAttribute("aria-label", "Sugestões de busca");
+      listbox.setAttribute("aria-label", "Sugestões inteligentes de busca");
       formEl.appendChild(listbox);
     }
 
@@ -2104,11 +2182,21 @@
     inputEl.setAttribute("aria-expanded", "false");
     inputEl.setAttribute("aria-controls", listboxId);
 
-    let currentItems = [];
+    let navItems = [];
     let activeIdx = -1;
+    let debounceTimer = null;
+    let suggestAbort = null;
+    let lastFetchedKey = "";
 
     function closeBox() {
+      if (debounceTimer) {
+        clearTimeout(debounceTimer);
+        debounceTimer = null;
+      }
+      suggestAbort?.abort();
+      suggestAbort = null;
       listbox.classList.add("hidden");
+      listbox.classList.remove("is-rich");
       inputEl.setAttribute("aria-expanded", "false");
       inputEl.removeAttribute("aria-activedescendant");
       activeIdx = -1;
@@ -2128,77 +2216,364 @@
       if (activeIdx < 0) inputEl.removeAttribute("aria-activedescendant");
     }
 
-    function renderBox() {
+    function bindThumbFallbacks() {
+      listbox.querySelectorAll("img.ac-prod-img:not([data-bound])").forEach((img) => {
+        img.dataset.bound = "1";
+        img.addEventListener("error", () => {
+          img.src = fallbackIconUrl;
+          img.closest(".ac-prod-thumb")?.classList.add("is-fallback");
+        });
+      });
+    }
+
+    function buildProductRowHtml(p, idx, rawVal) {
+      const optId = `${listboxId}-opt-${idx}`;
+      const safeUrl = safeHttpUrl(p.affiliate_url, "");
+      const safeImg = safeHttpUrl(p.image_url, fallbackIconUrl);
+      const pct = Number(p.savings_percent || 0);
+      const discHtml = pct >= 5 ? `<span class="ac-prod-drop">-${Math.round(pct)}%</span>` : "";
+      const storesCount = Number(p.stores_compared || 1);
+      const multiHtml =
+        storesCount >= 2 ? `<span class="ac-prod-multi">⚖️ ${storesCount} lojas</span>` : "";
+      const officialHtml = p.is_official_store
+        ? `<span class="ac-prod-official" title="Loja Oficial">✓</span>`
+        : "";
+      const originFlag = p.is_local_br === false ? "🌍" : "🇧🇷";
+      const isFallback = !p.image_url || safeImg === fallbackIconUrl;
+
+      return `
+        <a
+          id="${optId}"
+          class="ac-option ac-product-opt${idx === activeIdx ? " is-active" : ""}"
+          role="option"
+          aria-selected="${idx === activeIdx}"
+          href="${escapeHtml(safeUrl || "#")}"
+          target="_blank"
+          rel="noopener noreferrer"
+          data-idx="${idx}"
+          data-kind="product"
+          data-track-store="${escapeHtml(p.store || "")}"
+          data-track-provider="${escapeHtml(p.source || "")}"
+          data-track-title="${escapeHtml(p.title || "")}"
+          data-track-price="${Number(p.best_price || 0)}"
+        >
+          <span class="ac-prod-thumb${isFallback ? " is-fallback" : ""}">
+            <img class="ac-prod-img" src="${escapeHtml(safeImg)}" alt="" loading="eager" referrerpolicy="no-referrer" />
+          </span>
+          <span class="ac-prod-info">
+            <span class="ac-prod-title">${highlightMatchHtml(p.title, rawVal)}</span>
+            <span class="ac-prod-meta">
+              <span class="ac-prod-store">${originFlag} ${escapeHtml(p.store)}${officialHtml}</span>
+              ${multiHtml}
+            </span>
+          </span>
+          <span class="ac-prod-price-col">
+            <span class="ac-prod-price">${formatBRL(p.best_price)}</span>
+            <span class="ac-prod-subrow">${discHtml}<span class="ac-prod-go" aria-hidden="true">↗</span></span>
+          </span>
+        </a>
+      `;
+    }
+
+    function renderBox({ remoteData = null, loadingRemote = false } = {}) {
       const rawVal = inputEl.value || "";
-      currentItems = computeAutocompleteItems(rawVal);
-      if (!currentItems.length) {
-        closeBox();
+      const cleanVal = rawVal.trim();
+      const normVal = normalizeText(cleanVal);
+      navItems = [];
+
+      // Case 1: Empty input -> Recent Searches + Popular Searches
+      if (!cleanVal) {
+        const recents = loadRecentSearches();
+        const popular = computeLocalTermSuggestions("");
+        const parts = [];
+
+        if (recents.length) {
+          parts.push(`<div class="ac-head" aria-hidden="true">🕒 Buscas recentes</div>`);
+          recents.forEach((term) => {
+            const idx = navItems.length;
+            navItems.push({ kind: "term", query: term });
+            parts.push(`
+              <div
+                id="${listboxId}-opt-${idx}"
+                class="ac-option${idx === activeIdx ? " is-active" : ""}"
+                role="option"
+                aria-selected="${idx === activeIdx}"
+                data-idx="${idx}"
+                data-kind="term"
+                data-query="${escapeHtml(term)}"
+              >
+                <span class="ac-opt-left">
+                  <span class="ac-opt-ico" aria-hidden="true">🕒</span>
+                  <span class="ac-opt-label">${escapeHtml(term)}</span>
+                </span>
+                <button type="button" class="ac-recent-del" data-del-recent="${escapeHtml(term)}" aria-label="Remover busca recente" title="Remover">×</button>
+              </div>
+            `);
+          });
+        }
+
+        if (popular.length) {
+          parts.push(`<div class="ac-head" aria-hidden="true">🔥 Buscas populares</div>`);
+          popular.forEach((item) => {
+            const idx = navItems.length;
+            navItems.push({ kind: "term", query: item.query });
+            const icon = item.cat === "manga" ? "📚" : "🖥️";
+            const tagClass = item.cat === "manga" ? "ac-tag-manga" : "ac-tag-pc";
+            parts.push(`
+              <div
+                id="${listboxId}-opt-${idx}"
+                class="ac-option${idx === activeIdx ? " is-active" : ""}"
+                role="option"
+                aria-selected="${idx === activeIdx}"
+                data-idx="${idx}"
+                data-kind="term"
+                data-query="${escapeHtml(item.query)}"
+              >
+                <span class="ac-opt-left">
+                  <span class="ac-opt-ico" aria-hidden="true">${icon}</span>
+                  <span class="ac-opt-label">${escapeHtml(item.label)}</span>
+                </span>
+                <span class="ac-opt-tag ${tagClass}">${escapeHtml(item.tag)}</span>
+              </div>
+            `);
+          });
+        }
+
+        if (!parts.length) {
+          closeBox();
+          return;
+        }
+        listbox.classList.remove("is-rich");
+        listbox.innerHTML = parts.join("");
+        listbox.classList.remove("hidden");
+        inputEl.setAttribute("aria-expanded", "true");
         return;
       }
-      if (activeIdx >= currentItems.length) activeIdx = -1;
 
-      const headerTitle = rawVal.trim() ? "Sugestões instantâneas" : "🔥 Buscas populares";
-      const optionsHtml = currentItems
-        .map((item, idx) => {
-          const optId = `${listboxId}-opt-${idx}`;
+      // Case 2: Typed query -> Merge dynamic API terms + local terms + visual product cards + live CTA
+      const localTerms = computeLocalTermSuggestions(cleanVal);
+      const apiTerms = Array.isArray(remoteData?.terms) ? remoteData.terms : [];
+      const apiProducts = Array.isArray(remoteData?.products) ? remoteData.products : [];
+      const totalMatches = Number(remoteData?.total_matches || 0);
+
+      const mergedTerms = [];
+      const seenTermNorm = new Set();
+      const pushTerm = (tObj) => {
+        const tNorm = normalizeText(tObj.query || tObj.label);
+        if (!tNorm || seenTermNorm.has(tNorm)) return;
+        seenTermNorm.add(tNorm);
+        mergedTerms.push(tObj);
+      };
+
+      // Prioritize dynamic catalog terms when remote returned them, blended with matching curated terms
+      localTerms.slice(0, 2).forEach(pushTerm);
+      apiTerms.forEach((t) =>
+        pushTerm({
+          kind: "term",
+          label: t.label,
+          query: t.query || t.label,
+          cat: t.category || "pc",
+          tag: t.category === "manga" ? "Mangá" : "No radar",
+          isDynamic: true,
+        })
+      );
+      localTerms.slice(2).forEach(pushTerm);
+      const finalTerms = mergedTerms.slice(0, 4);
+
+      const parts = [];
+
+      if (finalTerms.length) {
+        parts.push(`<div class="ac-head" aria-hidden="true">🔎 Sugestões inteligentes</div>`);
+        finalTerms.forEach((item) => {
+          const idx = navItems.length;
+          navItems.push({ kind: "term", query: item.query });
           const icon = item.cat === "manga" ? "📚" : item.isDynamic ? "⚡" : "🖥️";
-          const tagClass = item.cat === "manga" ? "ac-tag-manga" : item.isDynamic ? "ac-tag-live" : "ac-tag-pc";
-          return `
+          const tagClass =
+            item.cat === "manga" ? "ac-tag-manga" : item.isDynamic ? "ac-tag-live" : "ac-tag-pc";
+          parts.push(`
             <div
-              id="${optId}"
+              id="${listboxId}-opt-${idx}"
               class="ac-option${idx === activeIdx ? " is-active" : ""}"
               role="option"
               aria-selected="${idx === activeIdx}"
               data-idx="${idx}"
+              data-kind="term"
               data-query="${escapeHtml(item.query)}"
             >
               <span class="ac-opt-left">
                 <span class="ac-opt-ico" aria-hidden="true">${icon}</span>
-                <span class="ac-opt-label">${highlightMatchHtml(item.label, rawVal)}</span>
+                <span class="ac-opt-label">${highlightMatchHtml(item.label, cleanVal)}</span>
               </span>
               <span class="ac-opt-tag ${tagClass}">${escapeHtml(item.tag)}</span>
             </div>
-          `;
-        })
-        .join("");
+          `);
+        });
+      }
 
-      listbox.innerHTML = `<div class="ac-head" aria-hidden="true">${headerTitle}</div>${optionsHtml}`;
+      if (apiProducts.length) {
+        const fuzzyNote = remoteData?.fuzzy_used ? " · busca aproximada" : "";
+        const countLabel = totalMatches > apiProducts.length ? ` (${totalMatches} encontrados)` : "";
+        parts.push(
+          `<div class="ac-head ac-head-products" aria-hidden="true">⚡ Produtos no radar${countLabel}${fuzzyNote}</div>`
+        );
+        apiProducts.slice(0, 5).forEach((p) => {
+          const idx = navItems.length;
+          navItems.push({ kind: "product", product: p });
+          parts.push(buildProductRowHtml(p, idx, cleanVal));
+        });
+      } else if (loadingRemote && normVal.length >= 2) {
+        parts.push(
+          `<div class="ac-head ac-head-products" aria-hidden="true">⚡ Buscando produtos no radar...</div>` +
+            `<div class="ac-loading-row" aria-hidden="true">` +
+            `<span class="ac-skel-thumb"></span>` +
+            `<span class="ac-skel-lines"><span class="ac-skel-line w75"></span><span class="ac-skel-line w45"></span></span>` +
+            `</div>`
+        );
+      }
+
+      // Always offer a direct full live-search action (handles ANY query, even outside pre-indexed catalog!)
+      if (cleanVal.length >= 2) {
+        const ctaIdx = navItems.length;
+        navItems.push({ kind: "live_search", query: cleanVal });
+        const ctaLabel =
+          apiProducts.length > 0
+            ? `Ver todos os resultados para "${cleanVal}"`
+            : `Buscar "${cleanVal}" ao vivo em todas as lojas`;
+        const ctaBadge = apiProducts.length > 0 ? "Comparar →" : "Busca ao vivo →";
+        parts.push(`
+          <div
+            id="${listboxId}-opt-${ctaIdx}"
+            class="ac-option ac-live-cta${ctaIdx === activeIdx ? " is-active" : ""}"
+            role="option"
+            aria-selected="${ctaIdx === activeIdx}"
+            data-idx="${ctaIdx}"
+            data-kind="live_search"
+            data-query="${escapeHtml(cleanVal)}"
+          >
+            <span class="ac-opt-left">
+              <span class="ac-opt-ico" aria-hidden="true">🚀</span>
+              <span class="ac-opt-label">${escapeHtml(ctaLabel)}</span>
+            </span>
+            <span class="ac-cta-badge">${ctaBadge}</span>
+          </div>
+        `);
+      }
+
+      if (!parts.length) {
+        closeBox();
+        return;
+      }
+
+      if (activeIdx >= navItems.length) activeIdx = -1;
+      listbox.classList.toggle("is-rich", apiProducts.length > 0 || (loadingRemote && normVal.length >= 2));
+      listbox.innerHTML = parts.join("");
+      bindThumbFallbacks();
       listbox.classList.remove("hidden");
       inputEl.setAttribute("aria-expanded", "true");
     }
 
+    function scheduleRemoteSuggest() {
+      if (debounceTimer) {
+        clearTimeout(debounceTimer);
+        debounceTimer = null;
+      }
+      const cleanVal = (inputEl.value || "").trim();
+      const normVal = normalizeText(cleanVal);
+      if (normVal.length < 2) {
+        suggestAbort?.abort();
+        suggestAbort = null;
+        lastFetchedKey = "";
+        renderBox();
+        return;
+      }
+
+      const activeCat = state.category === "pc" || state.category === "manga" ? state.category : "all";
+      const cacheKey = `${activeCat}|${normVal}`;
+      if (suggestResultCache.has(cacheKey)) {
+        renderBox({ remoteData: suggestResultCache.get(cacheKey), loadingRemote: false });
+        return;
+      }
+
+      // Render local terms + subtle shimmer immediately (0ms perceived latency)
+      renderBox({ remoteData: null, loadingRemote: true });
+
+      debounceTimer = setTimeout(async () => {
+        debounceTimer = null;
+        if (normalizeText(inputEl.value || "") !== normVal) return;
+
+        suggestAbort?.abort();
+        suggestAbort = new AbortController();
+        lastFetchedKey = cacheKey;
+
+        try {
+          const qs = new URLSearchParams({ q: cleanVal, limit: "5" });
+          if (activeCat !== "all") qs.set("category", activeCat);
+          const data = await apiFetchJson(`/api/suggest?${qs.toString()}`, suggestAbort.signal);
+          if (lastFetchedKey !== cacheKey || normalizeText(inputEl.value || "") !== normVal) return;
+
+          if (suggestResultCache.size >= 60) {
+            const firstKey = suggestResultCache.keys().next().value;
+            if (firstKey !== undefined) suggestResultCache.delete(firstKey);
+          }
+          suggestResultCache.set(cacheKey, data);
+
+          if (!listbox.classList.contains("hidden") || document.activeElement === inputEl) {
+            renderBox({ remoteData: data, loadingRemote: false });
+          }
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+          if (normalizeText(inputEl.value || "") === normVal && !listbox.classList.contains("hidden")) {
+            renderBox({ remoteData: null, loadingRemote: false });
+          }
+        }
+      }, 160);
+    }
+
     inputEl.addEventListener("focus", () => {
-      renderBox();
+      scheduleRemoteSuggest();
     });
 
     inputEl.addEventListener("input", () => {
       activeIdx = -1;
-      renderBox();
+      scheduleRemoteSuggest();
     });
 
     inputEl.addEventListener("keydown", (e) => {
       const isOpen = !listbox.classList.contains("hidden");
       if (e.key === "ArrowDown") {
         e.preventDefault();
-        if (!isOpen) renderBox();
-        if (!currentItems.length) return;
-        activeIdx = activeIdx + 1 >= currentItems.length ? 0 : activeIdx + 1;
+        if (!isOpen) scheduleRemoteSuggest();
+        if (!navItems.length) return;
+        activeIdx = activeIdx + 1 >= navItems.length ? 0 : activeIdx + 1;
         syncActiveOption();
         return;
       }
       if (e.key === "ArrowUp") {
         e.preventDefault();
-        if (!isOpen) renderBox();
-        if (!currentItems.length) return;
-        activeIdx = activeIdx <= 0 ? currentItems.length - 1 : activeIdx - 1;
+        if (!isOpen) scheduleRemoteSuggest();
+        if (!navItems.length) return;
+        activeIdx = activeIdx <= 0 ? navItems.length - 1 : activeIdx - 1;
         syncActiveOption();
         return;
       }
-      if (e.key === "Enter" && isOpen && activeIdx >= 0 && currentItems[activeIdx]) {
+      if (e.key === "Enter" && isOpen && activeIdx >= 0 && navItems[activeIdx]) {
         e.preventDefault();
-        const chosen = currentItems[activeIdx];
+        const chosen = navItems[activeIdx];
         closeBox();
-        runSearch(chosen.query, { scroll: scrollOnSelect });
+        if (chosen.kind === "product" && chosen.product) {
+          const safeUrl = safeHttpUrl(chosen.product.affiliate_url, "");
+          if (safeUrl) {
+            trackOutboundConversion({
+              store: chosen.product.store || "",
+              provider: chosen.product.source || "",
+              title: chosen.product.title || "",
+              price: Number(chosen.product.best_price || 0),
+            });
+            window.open(safeUrl, "_blank", "noopener,noreferrer");
+          }
+        } else if (chosen.query) {
+          runSearch(chosen.query, { scroll: scrollOnSelect });
+        }
         return;
       }
       if (e.key === "Escape" && isOpen) {
@@ -2209,12 +2584,27 @@
     });
 
     listbox.addEventListener("mousedown", (e) => {
-      if (e.target.closest(".ac-option")) {
+      if (e.target.closest(".ac-option") || e.target.closest(".ac-recent-del")) {
         e.preventDefault();
       }
     });
 
     listbox.addEventListener("click", (e) => {
+      const delBtn = e.target.closest(".ac-recent-del");
+      if (delBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        removeRecentSearch(delBtn.dataset.delRecent || "");
+        renderBox();
+        return;
+      }
+      const prodOpt = e.target.closest(".ac-product-opt");
+      if (prodOpt) {
+        const meta = extractTrackMeta(prodOpt);
+        trackOutboundConversion(meta);
+        closeBox();
+        return;
+      }
       const opt = e.target.closest(".ac-option");
       if (!opt) return;
       const q = opt.dataset.query || "";
