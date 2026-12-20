@@ -1,11 +1,45 @@
 (function () {
-  const DEFAULT_API_ENDPOINTS = [
-    "https://api.descondrop.com",
-    "https://43.157.187.122.sslip.io",
-  ];
+  const DEFAULT_API_ENDPOINTS = ["https://api.descondrop.com"];
   const AMAZON_TAG = "descondrop-20";
   const GOOGLE_ADS_OUTBOUND_SEND_TO = "AW-18641721657/dCY4CN2w8s4dELmyiLlF";
+  const EDGE_EXTENSION_URL =
+    "https://microsoftedge.microsoft.com/addons/detail/ejifabgcjnmlibonbahcldfiohmpihen";
+  const EDGE_INVITE_DISMISS_KEY = "dd_edge_invite_dismissed_v1";
   const PAGE_SIZE = 12;
+  const MULTI_STORE_BATCH_SIZE = 50;
+
+  const POPULAR_SEARCH_TERMS = [
+    { label: "RTX 4060", cat: "pc", tag: "GPU" },
+    { label: "RTX 5060", cat: "pc", tag: "GPU" },
+    { label: "RTX 5070", cat: "pc", tag: "GPU" },
+    { label: "RX 7600", cat: "pc", tag: "GPU" },
+    { label: "Ryzen 5 5500", cat: "pc", tag: "CPU" },
+    { label: "Ryzen 5 5600", cat: "pc", tag: "CPU" },
+    { label: "Ryzen 7 5700X", cat: "pc", tag: "CPU" },
+    { label: "Ryzen 7 7700X", cat: "pc", tag: "CPU" },
+    { label: "Intel Core i5", cat: "pc", tag: "CPU" },
+    { label: "SSD NVMe 1TB", cat: "pc", tag: "SSD" },
+    { label: "Memória RAM DDR4 16GB", cat: "pc", tag: "RAM" },
+    { label: "Memória RAM DDR5", cat: "pc", tag: "RAM" },
+    { label: "Placa-Mãe B550", cat: "pc", tag: "Placa-Mãe" },
+    { label: "Fonte 650W", cat: "pc", tag: "Fonte" },
+    { label: "Water Cooler 240mm", cat: "pc", tag: "Cooling" },
+    { label: "Monitor Gamer 144Hz", cat: "pc", tag: "Monitor" },
+    { label: "Teclado Mecânico", cat: "pc", tag: "Periférico" },
+    { label: "Mouse Gamer Sem Fio", cat: "pc", tag: "Periférico" },
+    { label: "Headset Gamer", cat: "pc", tag: "Áudio" },
+    { label: "One Piece", cat: "manga", tag: "Mangá" },
+    { label: "Berserk", cat: "manga", tag: "Mangá" },
+    { label: "Vagabond", cat: "manga", tag: "Mangá" },
+    { label: "Demon Slayer", cat: "manga", tag: "Mangá" },
+    { label: "Jujutsu Kaisen", cat: "manga", tag: "Mangá" },
+    { label: "Chainsaw Man", cat: "manga", tag: "Mangá" },
+    { label: "Death Note", cat: "manga", tag: "Mangá" },
+    { label: "Naruto", cat: "manga", tag: "Mangá" },
+    { label: "Dragon Ball", cat: "manga", tag: "Mangá" },
+    { label: "Overlord", cat: "manga", tag: "Mangá" },
+    { label: "Box Mangá", cat: "manga", tag: "Coleção" },
+  ];
 
   const VALID_CATEGORIES = new Set(["all", "pc", "manga", "coupons"]);
   const PC_NICHES = [
@@ -103,6 +137,7 @@
     maxPrice: "",
     minDiscount: "",
     couponOnly: false,
+    multiStoreOnly: false,
     sort: "default",
     query: "",
     view: "grid",
@@ -134,8 +169,29 @@
   let requestSeq = 0;
   let activeAbortController = null;
   let priceDebounceTimer = null;
+  const loadedTitleSuggestions = new Map();
+  let multiStorePager = {
+    buffer: [],
+    rawOffset: 0,
+    rawHasMore: false,
+    allMatched: [],
+  };
 
   // Utilities
+  function safeHttpUrl(raw, fallback = null) {
+    if (typeof raw !== "string") return fallback;
+    const trimmed = raw.trim();
+    if (!trimmed) return fallback;
+    try {
+      const parsed = new URL(trimmed);
+      if ((parsed.protocol === "https:" || parsed.protocol === "http:") && parsed.hostname) {
+        return parsed.href;
+      }
+    } catch (_err) {
+      // Reject malformed, relative, javascript:, data:, vbscript:, etc.
+    }
+    return fallback;
+  }
   function prefersReducedMotion() {
     return (
       typeof window.matchMedia === "function" &&
@@ -346,6 +402,10 @@
       </div>
 
       <div class="f-block" data-hide-on-coupons="1">
+        <button type="button" class="switch-row" id="multi-store-switch" role="switch" aria-checked="false">
+          <span class="switch-label">⚖️ Comparado em 2+ lojas</span>
+          <span class="switch-track"><span class="switch-thumb"></span></span>
+        </button>
         <button type="button" class="switch-row" id="coupon-switch" role="switch" aria-checked="false">
           <span class="switch-label">🎟️ Só com cupom</span>
           <span class="switch-track"><span class="switch-thumb"></span></span>
@@ -379,6 +439,7 @@
   const nichesEl = document.getElementById("web-niches");
   const providerPillsEl = document.getElementById("web-provider-pills");
   const discountPillsEl = document.getElementById("web-discount-pills");
+  const multiStoreSwitchEl = document.getElementById("multi-store-switch");
   const couponSwitchEl = document.getElementById("coupon-switch");
   const priceMinInput = document.getElementById("web-price-min");
   const priceMaxInput = document.getElementById("web-price-max");
@@ -460,7 +521,9 @@
 
   document.querySelectorAll(".drawer-link").forEach((l) => l.addEventListener("click", closeNavDrawer));
 
-  // Popovers (Custom Dark Sort & Custom Dark Store Search)
+  // Popovers (Custom Dark Sort, Store Search & Search Autocomplete)
+  let closeAllAutocomplete = () => {};
+
   function closeAllPopovers() {
     if (storeMenu) storeMenu.classList.add("hidden");
     if (storeTrigger) storeTrigger.setAttribute("aria-expanded", "false");
@@ -472,10 +535,14 @@
     if (!e.target.closest(".dd-popover-wrap")) {
       closeAllPopovers();
     }
+    if (!e.target.closest("#header-search-form") && !e.target.closest("#mobile-search-form")) {
+      closeAllAutocomplete();
+    }
   });
 
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
+      closeAllAutocomplete();
       closeAllPopovers();
       closeNavDrawer();
       closeFilterSheet();
@@ -654,6 +721,7 @@
     if (state.minPrice && state.category !== "coupons") params.set("min_price", state.minPrice);
     if (state.maxPrice && state.category !== "coupons") params.set("max_price", state.maxPrice);
     if (state.minDiscount && state.category !== "coupons") params.set("min_discount", state.minDiscount);
+    if (state.multiStoreOnly && state.category !== "coupons") params.set("multi_store", "1");
     if (state.couponOnly && state.category !== "coupons") params.set("coupon_only", "1");
     if (state.sort !== "default" && state.category !== "coupons") params.set("sort", state.sort);
 
@@ -703,6 +771,7 @@
       else chips.push({ key: "price", label: `Até R$ ${state.maxPrice}` });
     }
     if (state.minDiscount) chips.push({ key: "discount", label: `${state.minDiscount}%+ OFF` });
+    if (state.multiStoreOnly) chips.push({ key: "multi_store", label: "⚖️ Comparado em 2+ lojas" });
     if (state.couponOnly) chips.push({ key: "coupon", label: "🎟️ Só com cupom" });
     if (state.sort !== "default") chips.push({ key: "sort", label: SORT_MAP[state.sort] || state.sort });
     return chips;
@@ -712,16 +781,28 @@
     if (!amazonSearchBtn) return;
     const q = state.query.trim();
     if (q) {
-      amazonSearchBtn.href = `https://www.amazon.com.br/s?k=${encodeURIComponent(q)}&tag=${AMAZON_TAG}`;
+      amazonSearchBtn.href = safeHttpUrl(
+        `https://www.amazon.com.br/s?k=${encodeURIComponent(q)}&tag=${AMAZON_TAG}`,
+        "https://www.amazon.com.br/"
+      );
       amazonSearchBtn.textContent = `Amazon BR: "${q.slice(0, 16)}${q.length > 16 ? "…" : ""}" ↗`;
     } else if (state.category === "manga") {
-      amazonSearchBtn.href = `https://www.amazon.com.br/s?k=manga&tag=${AMAZON_TAG}`;
+      amazonSearchBtn.href = safeHttpUrl(
+        `https://www.amazon.com.br/s?k=manga&tag=${AMAZON_TAG}`,
+        "https://www.amazon.com.br/"
+      );
       amazonSearchBtn.textContent = "Mangás na Amazon BR ↗";
     } else if (state.category === "pc") {
-      amazonSearchBtn.href = `https://www.amazon.com.br/s?k=pc+gamer+hardware&tag=${AMAZON_TAG}`;
+      amazonSearchBtn.href = safeHttpUrl(
+        `https://www.amazon.com.br/s?k=pc+gamer+hardware&tag=${AMAZON_TAG}`,
+        "https://www.amazon.com.br/"
+      );
       amazonSearchBtn.textContent = "PC Gamer na Amazon BR ↗";
     } else {
-      amazonSearchBtn.href = `https://www.amazon.com.br/gp/goldbox?tag=${AMAZON_TAG}`;
+      amazonSearchBtn.href = safeHttpUrl(
+        `https://www.amazon.com.br/gp/goldbox?tag=${AMAZON_TAG}`,
+        "https://www.amazon.com.br/"
+      );
       amazonSearchBtn.textContent = "Ofertas Amazon BR ↗";
     }
   }
@@ -785,7 +866,11 @@
       b.classList.toggle("active", (b.dataset.disc || "") === state.minDiscount);
     });
 
-    // Coupon switch
+    // Multi-store & Coupon switches
+    if (multiStoreSwitchEl) {
+      multiStoreSwitchEl.classList.toggle("is-on", state.multiStoreOnly);
+      multiStoreSwitchEl.setAttribute("aria-checked", String(state.multiStoreOnly));
+    }
     if (couponSwitchEl) {
       couponSwitchEl.classList.toggle("is-on", state.couponOnly);
       couponSwitchEl.setAttribute("aria-checked", String(state.couponOnly));
@@ -929,7 +1014,7 @@
     const normTitle = normalizeText(item.title);
     const isFiller = HERO_FILLER_RE.test(normTitle);
     const isHeavy = HERO_HEAVYWEIGHT_RE.test(normTitle);
-    const hasImg = Boolean(item.image_url && String(item.image_url).trim());
+    const hasImg = Boolean(safeHttpUrl(item.image_url));
     const niche = String(item.niche || "");
     const isManga = item.category === "manga";
 
@@ -995,7 +1080,7 @@
     const qualityPool = pool.filter((c) => {
       const price = Number(c.best_price || 0);
       const isFiller = HERO_FILLER_RE.test(normalizeText(c.title));
-      const hasImg = Boolean(c.image_url && String(c.image_url).trim());
+      const hasImg = Boolean(safeHttpUrl(c.image_url));
       const minTicket = c.category === "manga" ? 40 : 95;
       return !isFiller && hasImg && price >= minTicket;
     });
@@ -1091,16 +1176,90 @@
     return `Até ${dt.toLocaleDateString("pt-BR")}`;
   }
 
+  function getStoresComparedCount(d) {
+    const explicit = Number(d?.stores_compared || 0);
+    if (Array.isArray(d?.offers) && d.offers.length > explicit) {
+      const distinct = new Set(d.offers.map((o) => normalizeText(o?.store)).filter(Boolean));
+      return Math.max(1, explicit, distinct.size);
+    }
+    return Math.max(1, explicit);
+  }
+
+  function matchesMultiStoreFilter(item) {
+    if (!item || getStoresComparedCount(item) < 2) return false;
+    const allOffers = [item, ...(Array.isArray(item.offers) ? item.offers : [])];
+    if (state.provider !== "all") {
+      const hasProv = allOffers.some(
+        (o) => String(o?.source || "").trim().toLowerCase() === state.provider
+      );
+      if (!hasProv) return false;
+    }
+    if (state.store) {
+      const stNorm = normalizeText(state.store);
+      const hasStore = allOffers.some((o) => {
+        const matchStore = normalizeText(o?.store).includes(stNorm);
+        if (!matchStore) return false;
+        if (state.provider !== "all") {
+          return String(o?.source || "").trim().toLowerCase() === state.provider;
+        }
+        return true;
+      });
+      if (!hasStore) return false;
+    }
+    return true;
+  }
+
+  function buildSafeQueryFromTitle(rawTitle) {
+    const cleaned = String(rawTitle || "")
+      .replace(/[\u0000-\u001F\u007F<>[\](){}]/g, " ")
+      .replace(/\.{2,}|-{2,}|[/\\|;,+]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!cleaned) return "";
+    const words = cleaned.split(" ").filter((w) => w.length >= 2);
+    return words.slice(0, 6).join(" ").slice(0, 64).trim();
+  }
+
+  function rememberLoadedDeals(items, featuredDeal = null) {
+    const pushItem = (d) => {
+      if (!d || typeof d !== "object") return;
+      const title = String(d.title || "").replace(/\s+/g, " ").trim();
+      if (title.length < 4) return;
+      const key = String(d.canonical_key || normalizeText(title));
+      if (!key) return;
+      const query = buildSafeQueryFromTitle(title);
+      if (query.length < 2) return;
+      if (!loadedTitleSuggestions.has(key) && loadedTitleSuggestions.size >= 260) {
+        const oldestKey = loadedTitleSuggestions.keys().next().value;
+        if (oldestKey !== undefined) loadedTitleSuggestions.delete(oldestKey);
+      }
+      const storesCount = getStoresComparedCount(d);
+      const priceTag = Number(d.best_price) > 0 ? formatBRL(d.best_price) : "No radar";
+      const tag = storesCount >= 2 ? `${priceTag} · ${storesCount} lojas` : priceTag;
+      loadedTitleSuggestions.set(key, {
+        label: title,
+        query,
+        cat: d.category || "all",
+        tag,
+        isDynamic: true,
+        norm: normalizeText(title),
+      });
+    };
+    if (featuredDeal) pushItem(featuredDeal);
+    if (Array.isArray(items)) items.forEach(pushItem);
+  }
+
   // Live Marquee Ticker
   function populateTicker(items) {
     if (state.tickerPopulated || !tickerTrack || !Array.isArray(items) || !items.length) return;
-    const hot = items.slice(0, 12);
+    const hot = items.filter((d) => Boolean(safeHttpUrl(d?.affiliate_url))).slice(0, 12);
     if (!hot.length) return;
     const rowHtml = hot
       .map((d) => {
+        const safeUrl = safeHttpUrl(d.affiliate_url, "#comparador");
         const drop = d.savings_percent > 0 ? `-${d.savings_percent}%` : "DROP";
         return `
-          <a class="ticker-item" href="${escapeHtml(d.affiliate_url)}" target="_blank" rel="noopener noreferrer" data-track-store="${escapeHtml(d.store || "")}" data-track-provider="${escapeHtml(d.source || "")}" data-track-title="${escapeHtml(d.title || "")}" data-track-price="${Number(d.best_price || 0)}">
+          <a class="ticker-item" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" data-track-store="${escapeHtml(d.store || "")}" data-track-provider="${escapeHtml(d.source || "")}" data-track-title="${escapeHtml(d.title || "")}" data-track-price="${Number(d.best_price || 0)}">
             <span class="ticker-drop">${drop}</span>
             <span class="ticker-name">${escapeHtml(d.title)}</span>
             <span class="ticker-price">${formatBRL(d.best_price)}</span>
@@ -1143,15 +1302,21 @@
       const officialBadge = isOfficialStoreItem(item)
         ? `<span class="official-store-tag">✓ Oficial</span>`
         : "";
-      storeEl.innerHTML = `${officialBadge}<span class="feat-store-text">${escapeHtml(item.store)}${ratingTxt}</span>`;
+      const storesCount = getStoresComparedCount(item);
+      const multiBadge =
+        storesCount >= 2
+          ? `<span class="stores-pill stores-pill-multi">🏆 ${storesCount} lojas</span>`
+          : "";
+      storeEl.innerHTML = `${officialBadge}${multiBadge}<span class="feat-store-text">${escapeHtml(item.store)}${ratingTxt}</span>`;
     }
     if (pillEl) {
       pillEl.textContent = item.savings_percent > 0 ? `-${item.savings_percent}% DROP` : "OFERTA DESTAQUE";
     }
     if (imgEl) {
-      if (item.image_url) {
+      const safeHeroImg = safeHttpUrl(item.image_url);
+      if (safeHeroImg) {
         thumbWrap?.classList.remove("is-fallback");
-        imgEl.src = item.image_url;
+        imgEl.src = safeHeroImg;
         imgEl.alt = item.title || "Oferta em destaque";
         imgEl.addEventListener(
           "error",
@@ -1166,10 +1331,15 @@
         thumbWrap?.classList.add("is-fallback");
       }
     }
-    if (item.affiliate_url) {
-      cardEl.href = item.affiliate_url;
+    const safeHeroHref = safeHttpUrl(item.affiliate_url);
+    if (safeHeroHref) {
+      cardEl.href = safeHeroHref;
       cardEl.target = "_blank";
       cardEl.rel = "noopener noreferrer";
+    } else {
+      cardEl.href = "#comparador";
+      cardEl.removeAttribute("target");
+      cardEl.removeAttribute("rel");
     }
     cardEl.dataset.trackStore = String(item.store || "");
     cardEl.dataset.trackProvider = String(item.source || "");
@@ -1183,6 +1353,13 @@
     const pct = Number(d.savings_percent || 0);
     const dropText = pct > 0 ? `-${pct}% DROP` : "MENOR PREÇO";
     const hotClass = pct >= 25 ? " hot-drop" : "";
+    const storesCount = getStoresComparedCount(d);
+    const isMultiStore = storesCount >= 2;
+    const safeDealUrl = safeHttpUrl(d.affiliate_url, "#comparador");
+    const dealTargetAttrs =
+      safeDealUrl !== "#comparador" ? ' target="_blank" rel="noopener noreferrer"' : "";
+    const safeImgUrl = safeHttpUrl(d.image_url);
+    const safeShareAttrUrl = safeHttpUrl(d.affiliate_url, "");
 
     const isLocalBr = d.is_local_br !== undefined ? Boolean(d.is_local_br) : d.source !== "aliexpress";
     const originHtml =
@@ -1263,40 +1440,46 @@
          </div>`
       : "";
 
-    const others = (d.offers || []).slice(1);
+    const others = (d.offers || [])
+      .slice(1)
+      .filter((o) => o && Boolean(safeHttpUrl(o.affiliate_url)));
     const subOffersHtml = others.length
       ? `
         <div class="deal-subs">
           <div class="deal-sub-label">Mesmo modelo em outras lojas:</div>
           ${others
-            .map(
-              (o) => `
+            .map((o) => {
+              const safeSubUrl = safeHttpUrl(o.affiliate_url, "#comparador");
+              return `
                 <div class="deal-sub-row">
-                  <a href="${escapeHtml(o.affiliate_url)}" target="_blank" rel="noopener noreferrer" data-track-store="${escapeHtml(o.store || "")}" data-track-provider="${escapeHtml(o.source || "")}" data-track-title="${escapeHtml(o.title || d.title || "")}" data-track-price="${Number(o.price || 0)}">${escapeHtml(o.store)} ↗</a>
+                  <a href="${escapeHtml(safeSubUrl)}" target="_blank" rel="noopener noreferrer" data-track-store="${escapeHtml(o.store || "")}" data-track-provider="${escapeHtml(o.source || "")}" data-track-title="${escapeHtml(o.title || d.title || "")}" data-track-price="${Number(o.price || 0)}">${escapeHtml(o.store)} ↗</a>
                   <strong>${formatBRL(o.price)}</strong>
-                </div>`
-            )
+                </div>`;
+            })
             .join("")}
         </div>`
       : "";
 
     const staggerMs = Math.min(idx, 7) * 38;
     const shareTitle = `${d.title} por ${formatBRL(d.best_price)} na ${d.store}`;
+    const multiBadgeHtml = isMultiStore
+      ? `<span class="stores-pill stores-pill-multi" title="Menor preço verificado entre ${storesCount} lojas diferentes">🏆 Melhor entre ${storesCount} lojas</span>`
+      : `<span class="verified-label">Verificada</span>`;
 
     return `
-      <article class="deal-card" data-niche="${escapeHtml(nicheKey)}" data-source="${escapeHtml(d.source || "")}" data-track-store="${escapeHtml(d.store || "")}" data-track-title="${escapeHtml(d.title || "")}" data-track-price="${Number(d.best_price || 0)}" style="--stagger:${staggerMs}ms">
-        <div class="deal-media${d.image_url ? "" : " is-fallback"}">
+      <article class="deal-card${isMultiStore ? " is-multi-store" : ""}" data-stores-compared="${storesCount}" data-niche="${escapeHtml(nicheKey)}" data-source="${escapeHtml(d.source || "")}" data-track-store="${escapeHtml(d.store || "")}" data-track-title="${escapeHtml(d.title || "")}" data-track-price="${Number(d.best_price || 0)}" style="--stagger:${staggerMs}ms">
+        <div class="deal-media${safeImgUrl ? "" : " is-fallback"}">
           <div class="deal-stage">
             <div class="media-overlay-top">
               <span class="drop-badge${hotClass}">${dropText}</span>
               ${originHtml}
             </div>
-            <a class="deal-stage-link" href="${escapeHtml(d.affiliate_url)}" target="_blank" rel="noopener noreferrer">
-              <img class="deal-img" src="${escapeHtml(d.image_url || fallbackIconUrl)}" alt="${escapeHtml(d.title)}" loading="lazy" referrerpolicy="no-referrer" />
+            <a class="deal-stage-link" href="${escapeHtml(safeDealUrl)}"${dealTargetAttrs}>
+              <img class="deal-img" src="${escapeHtml(safeImgUrl || fallbackIconUrl)}" alt="${escapeHtml(d.title)}" loading="lazy" referrerpolicy="no-referrer" />
             </a>
             <div class="media-overlay-bottom">
               ${promoHtml}
-              <button type="button" class="btn-share-icon" data-share-text="${escapeHtml(shareTitle)}" data-share-url="${escapeHtml(d.affiliate_url)}" title="Compartilhar oferta" aria-label="Compartilhar oferta">
+              <button type="button" class="btn-share-icon" data-share-text="${escapeHtml(shareTitle)}" data-share-url="${escapeHtml(safeShareAttrUrl)}" title="Compartilhar oferta" aria-label="Compartilhar oferta">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
               </button>
             </div>
@@ -1310,14 +1493,14 @@
               ${socialHtml}
             </div>
             <h3 class="deal-title" title="${escapeHtml(d.title)}">
-              <a href="${escapeHtml(d.affiliate_url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(d.title)}</a>
+              <a href="${escapeHtml(safeDealUrl)}"${dealTargetAttrs}>${escapeHtml(d.title)}</a>
             </h3>
             <div class="deal-store-row">
               <span class="deal-store-wrap">
                 <span class="deal-store-name">${escapeHtml(d.store)}</span>
                 ${officialTagHtml}
               </span>
-              ${d.stores_compared > 1 ? `<span class="stores-pill">${d.stores_compared} lojas</span>` : `<span>Verificada</span>`}
+              ${multiBadgeHtml}
             </div>
             ${perksHtml}
           </div>
@@ -1332,7 +1515,7 @@
                 </div>
               </div>
             </div>
-            <a class="btn btn-primary deal-cta" href="${escapeHtml(d.affiliate_url)}" target="_blank" rel="noopener noreferrer">Ver oferta ↗</a>
+            <a class="btn btn-primary deal-cta" href="${escapeHtml(safeDealUrl)}"${dealTargetAttrs}>Ver oferta ↗</a>
           </div>
           ${subOffersHtml}
         </div>
@@ -1350,6 +1533,7 @@
     const officialMark = isOfficialCoupon
       ? `<span class="official-store-tag" title="Cupom de Loja Oficial">✓ Oficial</span>`
       : "";
+    const safeCouponUrl = safeHttpUrl(c.affiliate_url, "");
     const staggerMs = Math.min(idx, 7) * 35;
     return `
       <article class="coupon-card" data-source="${escapeHtml(src)}" data-track-store="${escapeHtml(c.store || "")}" data-track-title="${escapeHtml(c.title || "")}" style="--stagger:${staggerMs}ms">
@@ -1360,7 +1544,7 @@
         <h3 class="coupon-title">${escapeHtml(c.title)}</h3>
         <div class="coupon-code-row">
           <code class="coupon-code">${escapeHtml(c.code)}</code>
-          <button type="button" class="btn btn-primary btn-sm btn-copy-go" data-copy="${escapeHtml(c.code)}" data-url="${escapeHtml(c.affiliate_url)}">
+          <button type="button" class="btn btn-primary btn-sm btn-copy-go" data-copy="${escapeHtml(c.code)}" data-url="${escapeHtml(safeCouponUrl)}">
             Copiar e ir ↗
           </button>
         </div>
@@ -1370,13 +1554,14 @@
 
   function renderAmazonCompanion() {
     const q = state.query.trim();
-    const url = q
+    const rawUrl = q
       ? `https://www.amazon.com.br/s?k=${encodeURIComponent(q)}&tag=${AMAZON_TAG}`
       : state.category === "manga"
       ? `https://www.amazon.com.br/s?k=manga&tag=${AMAZON_TAG}`
       : state.category === "pc"
       ? `https://www.amazon.com.br/s?k=pc+gamer+hardware&tag=${AMAZON_TAG}`
       : `https://www.amazon.com.br/gp/goldbox?tag=${AMAZON_TAG}`;
+    const safeAmzUrl = safeHttpUrl(rawUrl, "https://www.amazon.com.br/");
 
     if (subtitleEl) subtitleEl.textContent = "Acesso direto às ofertas oficiais da Amazon Brasil";
     if (resultsEl) {
@@ -1386,7 +1571,7 @@
             <h3>📦 Buscar direto na Amazon Brasil</h3>
             <p>A Amazon BR ainda usa links oficiais do programa Associados sem feed de preço em tempo real. Clique ao lado pra abrir a busca verificada já com o seu termo ou categoria.</p>
           </div>
-          <a class="btn btn-primary" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">Abrir na Amazon BR ↗</a>
+          <a class="btn btn-primary" href="${escapeHtml(safeAmzUrl)}" target="_blank" rel="noopener noreferrer">Abrir na Amazon BR ↗</a>
         </div>
       `;
     }
@@ -1503,6 +1688,12 @@
       state.offset = 0;
       state.total = 0;
       state.hasMore = false;
+      multiStorePager = {
+        buffer: [],
+        rawOffset: 0,
+        rawHasMore: true,
+        allMatched: [],
+      };
       showSkeletons(6);
     } else if (loadMoreBtn) {
       loadMoreBtn.disabled = true;
@@ -1510,47 +1701,126 @@
     }
 
     try {
-      const qs = new URLSearchParams({
-        offset: String(state.offset),
-        limit: String(PAGE_SIZE),
-        origin: state.origin,
-        sort: state.sort,
-      });
-      if (state.niche !== "all") qs.set("niche", state.niche);
-      if (state.provider !== "all") qs.set("provider", state.provider);
-      if (state.store) qs.set("store", state.store);
-      if (state.minPrice) qs.set("min_price", state.minPrice);
-      if (state.maxPrice) qs.set("max_price", state.maxPrice);
-      if (state.minDiscount) qs.set("min_discount", state.minDiscount);
-      if (state.couponOnly) qs.set("coupon_only", "true");
-
       let items = [];
       let total = 0;
       let hasMore = false;
       let featuredDeal = null;
       let respData = null;
 
-      if (state.query) {
-        qs.set("q", state.query);
-        if (state.category !== "all") qs.set("category", state.category);
-        if (subtitleEl) subtitleEl.textContent = `Buscando "${state.query}" no radar...`;
-        respData = await apiFetchJson(`/api/compare?${qs.toString()}`, activeAbortController.signal);
-        if (seq !== requestSeq) return;
-        items = Array.isArray(respData.products) ? respData.products : [];
-        total = Number(respData.total_products || items.length);
-        hasMore = Boolean(respData.has_more);
+      if (state.multiStoreOnly) {
+        let batchesFetched = 0;
+        const maxBatchesThisTurn = 2;
+
+        while (
+          multiStorePager.buffer.length < PAGE_SIZE &&
+          multiStorePager.rawHasMore &&
+          multiStorePager.rawOffset <= 450 &&
+          batchesFetched < maxBatchesThisTurn
+        ) {
+          const qs = new URLSearchParams({
+            offset: String(multiStorePager.rawOffset),
+            limit: String(MULTI_STORE_BATCH_SIZE),
+            origin: state.origin,
+            sort: state.sort,
+          });
+          if (state.niche !== "all") qs.set("niche", state.niche);
+          if (state.minPrice) qs.set("min_price", state.minPrice);
+          if (state.maxPrice) qs.set("max_price", state.maxPrice);
+          if (state.minDiscount) qs.set("min_discount", state.minDiscount);
+          if (state.couponOnly) qs.set("coupon_only", "true");
+
+          let batchItems = [];
+          if (state.query) {
+            qs.set("q", state.query);
+            if (state.category !== "all") qs.set("category", state.category);
+            if (!append && batchesFetched === 0 && subtitleEl) {
+              subtitleEl.textContent = `Buscando "${state.query}" comparado em 2+ lojas...`;
+            }
+            respData = await apiFetchJson(`/api/compare?${qs.toString()}`, activeAbortController.signal);
+            if (seq !== requestSeq) return;
+            batchItems = Array.isArray(respData.products) ? respData.products : [];
+          } else {
+            qs.set("category", state.category);
+            respData = await apiFetchJson(`/api/deals?${qs.toString()}`, activeAbortController.signal);
+            if (seq !== requestSeq) return;
+            batchItems = Array.isArray(respData.deals) ? respData.deals : [];
+            if (!featuredDeal && respData.featured_deal) featuredDeal = respData.featured_deal;
+          }
+
+          rememberLoadedDeals(batchItems, featuredDeal);
+          const matchedBatch = batchItems.filter(matchesMultiStoreFilter);
+          multiStorePager.buffer.push(...matchedBatch);
+          multiStorePager.allMatched.push(...matchedBatch);
+          multiStorePager.rawOffset += batchItems.length;
+          multiStorePager.rawHasMore = Boolean(respData.has_more) && batchItems.length > 0;
+          batchesFetched += 1;
+        }
+
+        items = multiStorePager.buffer.splice(0, PAGE_SIZE);
+        hasMore = multiStorePager.buffer.length > 0 || multiStorePager.rawHasMore;
+        total = multiStorePager.rawHasMore
+          ? 0
+          : state.offset + items.length + multiStorePager.buffer.length;
+
+        if (append && !items.length) {
+          state.hasMore = false;
+          state.total = state.offset;
+          updateLoadMore();
+          return;
+        }
       } else {
-        qs.set("category", state.category);
-        respData = await apiFetchJson(`/api/deals?${qs.toString()}`, activeAbortController.signal);
-        if (seq !== requestSeq) return;
-        items = Array.isArray(respData.deals) ? respData.deals : [];
-        total = Number(respData.total || items.length);
-        hasMore = Boolean(respData.has_more);
-        featuredDeal = respData.featured_deal || null;
+        const qs = new URLSearchParams({
+          offset: String(state.offset),
+          limit: String(PAGE_SIZE),
+          origin: state.origin,
+          sort: state.sort,
+        });
+        if (state.niche !== "all") qs.set("niche", state.niche);
+        if (state.provider !== "all") qs.set("provider", state.provider);
+        if (state.store) qs.set("store", state.store);
+        if (state.minPrice) qs.set("min_price", state.minPrice);
+        if (state.maxPrice) qs.set("max_price", state.maxPrice);
+        if (state.minDiscount) qs.set("min_discount", state.minDiscount);
+        if (state.couponOnly) qs.set("coupon_only", "true");
+
+        if (state.query) {
+          qs.set("q", state.query);
+          if (state.category !== "all") qs.set("category", state.category);
+          if (subtitleEl) subtitleEl.textContent = `Buscando "${state.query}" no radar...`;
+          respData = await apiFetchJson(`/api/compare?${qs.toString()}`, activeAbortController.signal);
+          if (seq !== requestSeq) return;
+          items = Array.isArray(respData.products) ? respData.products : [];
+          total = Number(respData.total_products || items.length);
+          hasMore = Boolean(respData.has_more);
+        } else {
+          qs.set("category", state.category);
+          respData = await apiFetchJson(`/api/deals?${qs.toString()}`, activeAbortController.signal);
+          if (seq !== requestSeq) return;
+          items = Array.isArray(respData.deals) ? respData.deals : [];
+          total = Number(respData.total || items.length);
+          hasMore = Boolean(respData.has_more);
+          featuredDeal = respData.featured_deal || null;
+        }
+
+        rememberLoadedDeals(items, featuredDeal);
       }
 
       if (!append) {
-        updateAvailableStores(respData, items);
+        if (state.multiStoreOnly) {
+          const storeFallbackPool =
+            state.provider === "all"
+              ? multiStorePager.allMatched
+              : multiStorePager.allMatched.map((card) => ({
+                  ...card,
+                  store: String(card.source || "").toLowerCase() === state.provider ? card.store : "",
+                  offers: (card.offers || []).filter(
+                    (o) => String(o?.source || "").toLowerCase() === state.provider
+                  ),
+                }));
+          updateAvailableStores(null, storeFallbackPool);
+        } else {
+          updateAvailableStores(respData, items);
+        }
 
         // Auto-reset stale store cleanly so user is NEVER trapped at 0 results when switching niche/category/search
         // Keep explicit KaBuM! / Gigantec platform pill selections strictly isolated so stores never mix!
@@ -1596,7 +1866,18 @@
       }
 
       if (subtitleEl) {
-        if (state.query) {
+        if (state.multiStoreOnly) {
+          const knownCount = total > 0 ? total : state.offset + items.length + multiStorePager.buffer.length;
+          const countLabel = total > 0 ? knownCount.toLocaleString("pt-BR") : `${knownCount.toLocaleString("pt-BR")}+`;
+          if (state.query) {
+            subtitleEl.textContent =
+              knownCount === 1 && total === 1
+                ? `1 produto comparado em 2+ lojas para "${state.query}"`
+                : `${countLabel} produtos comparados em 2+ lojas para "${state.query}"`;
+          } else {
+            subtitleEl.textContent = `${countLabel} ofertas comparadas em 2+ lojas no radar`;
+          }
+        } else if (state.query) {
           subtitleEl.textContent =
             total === 1
               ? `1 produto encontrado para "${state.query}"`
@@ -1671,6 +1952,7 @@
 
   function runSearch(q, { scroll = false } = {}) {
     const clean = String(q || "").trim();
+    closeAllAutocomplete();
     state.query = clean;
     setSearchValue(clean);
     if (state.category === "coupons" && clean) state.category = "all";
@@ -1682,6 +1964,7 @@
   }
 
   function resetAllFilters() {
+    closeAllAutocomplete();
     state.category = baseCategory;
     state.niche = baseNiche;
     state.provider = "all";
@@ -1690,12 +1973,274 @@
     state.minPrice = "";
     state.maxPrice = "";
     state.minDiscount = "";
+    state.multiStoreOnly = false;
     state.couponOnly = false;
     state.sort = "default";
     state.query = "";
     setSearchValue("");
     fetchItems({ append: false });
   }
+
+  // Smart Instant Autocomplete (PC Gamer & Mangás + In-Memory Titles — ZERO extra API calls)
+  function highlightMatchHtml(label, rawInput) {
+    const text = String(label || "");
+    const q = String(rawInput || "").trim();
+    if (!q) return escapeHtml(text);
+    const normLabel = normalizeText(text);
+    const firstToken = normalizeText(q).split(/\s+/).filter(Boolean)[0] || "";
+    if (!firstToken) return escapeHtml(text);
+
+    // Map normalized indices back to original characters safely
+    const origIdxMap = [];
+    let builtNorm = "";
+    for (let i = 0; i < text.length; i += 1) {
+      const chNorm = text[i]
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase();
+      for (let k = 0; k < chNorm.length; k += 1) {
+        origIdxMap.push(i);
+        builtNorm += chNorm[k];
+      }
+    }
+    const pos = (builtNorm || normLabel).indexOf(firstToken);
+    if (pos < 0 || pos >= origIdxMap.length) return escapeHtml(text);
+    const startOrig = origIdxMap[pos];
+    const endNormPos = Math.min(origIdxMap.length - 1, pos + firstToken.length - 1);
+    const endOrig = origIdxMap[endNormPos] + 1;
+    return `${escapeHtml(text.slice(0, startOrig))}<mark class="ac-mark">${escapeHtml(
+      text.slice(startOrig, endOrig)
+    )}</mark>${escapeHtml(text.slice(endOrig))}`;
+  }
+
+  function computeAutocompleteItems(rawInput) {
+    const norm = normalizeText(rawInput);
+    const tokens = norm.split(/\s+/).filter(Boolean);
+    const activeCat = state.category === "pc" || state.category === "manga" ? state.category : "all";
+
+    if (!tokens.length) {
+      const orderedPopular =
+        activeCat === "pc"
+          ? POPULAR_SEARCH_TERMS.filter((t) => t.cat === "pc")
+          : activeCat === "manga"
+          ? POPULAR_SEARCH_TERMS.filter((t) => t.cat === "manga")
+          : [
+              POPULAR_SEARCH_TERMS[0], // RTX 4060
+              POPULAR_SEARCH_TERMS[19], // One Piece
+              POPULAR_SEARCH_TERMS[5], // Ryzen 5 5600
+              POPULAR_SEARCH_TERMS[20], // Berserk
+              POPULAR_SEARCH_TERMS[9], // SSD NVMe 1TB
+              POPULAR_SEARCH_TERMS[22], // Demon Slayer
+              POPULAR_SEARCH_TERMS[15], // Monitor Gamer 144Hz
+              POPULAR_SEARCH_TERMS[29], // Box Mangá
+            ].filter(Boolean);
+      return orderedPopular.slice(0, 8).map((t) => ({
+        label: t.label,
+        query: t.label,
+        cat: t.cat,
+        tag: t.tag,
+        isDynamic: false,
+      }));
+    }
+
+    const scored = [];
+    const seenLabels = new Set();
+
+    POPULAR_SEARCH_TERMS.forEach((t) => {
+      const tNorm = normalizeText(t.label);
+      if (!tokens.every((tk) => tNorm.includes(tk))) return;
+      let rank = 100;
+      if (tNorm === norm) rank += 80;
+      else if (tNorm.startsWith(norm)) rank += 55;
+      else if (tNorm.split(/\s+/).some((w) => w.startsWith(tokens[0]))) rank += 35;
+      if (activeCat !== "all" && t.cat === activeCat) rank += 15;
+      seenLabels.add(tNorm);
+      scored.push({
+        label: t.label,
+        query: t.label,
+        cat: t.cat,
+        tag: t.tag,
+        isDynamic: false,
+        rank,
+      });
+    });
+
+    loadedTitleSuggestions.forEach((entry) => {
+      if (!tokens.every((tk) => entry.norm.includes(tk))) return;
+      if (seenLabels.has(entry.norm)) return;
+      seenLabels.add(entry.norm);
+      let rank = 40;
+      if (entry.norm.startsWith(norm)) rank += 28;
+      else if (entry.norm.split(/\s+/).some((w) => w.startsWith(tokens[0]))) rank += 16;
+      if (activeCat !== "all" && entry.cat === activeCat) rank += 10;
+      scored.push({
+        label: entry.label,
+        query: entry.query,
+        cat: entry.cat,
+        tag: entry.tag,
+        isDynamic: true,
+        rank,
+      });
+    });
+
+    scored.sort((a, b) => b.rank - a.rank || a.label.localeCompare(b.label, "pt-BR"));
+    return scored.slice(0, 8);
+  }
+
+  function attachAutocomplete(formEl, inputEl, listboxId, { scrollOnSelect = false } = {}) {
+    if (!formEl || !inputEl) return () => {};
+    let listbox = document.getElementById(listboxId);
+    if (!listbox) {
+      listbox = document.createElement("div");
+      listbox.id = listboxId;
+      listbox.className = "search-suggest hidden";
+      listbox.setAttribute("role", "listbox");
+      listbox.setAttribute("aria-label", "Sugestões de busca");
+      formEl.appendChild(listbox);
+    }
+
+    inputEl.setAttribute("role", "combobox");
+    inputEl.setAttribute("aria-autocomplete", "list");
+    inputEl.setAttribute("aria-expanded", "false");
+    inputEl.setAttribute("aria-controls", listboxId);
+
+    let currentItems = [];
+    let activeIdx = -1;
+
+    function closeBox() {
+      listbox.classList.add("hidden");
+      inputEl.setAttribute("aria-expanded", "false");
+      inputEl.removeAttribute("aria-activedescendant");
+      activeIdx = -1;
+    }
+
+    function syncActiveOption() {
+      const opts = listbox.querySelectorAll(".ac-option");
+      opts.forEach((el, i) => {
+        const isOn = i === activeIdx;
+        el.classList.toggle("is-active", isOn);
+        el.setAttribute("aria-selected", String(isOn));
+        if (isOn) {
+          inputEl.setAttribute("aria-activedescendant", el.id);
+          el.scrollIntoView({ block: "nearest" });
+        }
+      });
+      if (activeIdx < 0) inputEl.removeAttribute("aria-activedescendant");
+    }
+
+    function renderBox() {
+      const rawVal = inputEl.value || "";
+      currentItems = computeAutocompleteItems(rawVal);
+      if (!currentItems.length) {
+        closeBox();
+        return;
+      }
+      if (activeIdx >= currentItems.length) activeIdx = -1;
+
+      const headerTitle = rawVal.trim() ? "Sugestões instantâneas" : "🔥 Buscas populares";
+      const optionsHtml = currentItems
+        .map((item, idx) => {
+          const optId = `${listboxId}-opt-${idx}`;
+          const icon = item.cat === "manga" ? "📚" : item.isDynamic ? "⚡" : "🖥️";
+          const tagClass = item.cat === "manga" ? "ac-tag-manga" : item.isDynamic ? "ac-tag-live" : "ac-tag-pc";
+          return `
+            <div
+              id="${optId}"
+              class="ac-option${idx === activeIdx ? " is-active" : ""}"
+              role="option"
+              aria-selected="${idx === activeIdx}"
+              data-idx="${idx}"
+              data-query="${escapeHtml(item.query)}"
+            >
+              <span class="ac-opt-left">
+                <span class="ac-opt-ico" aria-hidden="true">${icon}</span>
+                <span class="ac-opt-label">${highlightMatchHtml(item.label, rawVal)}</span>
+              </span>
+              <span class="ac-opt-tag ${tagClass}">${escapeHtml(item.tag)}</span>
+            </div>
+          `;
+        })
+        .join("");
+
+      listbox.innerHTML = `<div class="ac-head" aria-hidden="true">${headerTitle}</div>${optionsHtml}`;
+      listbox.classList.remove("hidden");
+      inputEl.setAttribute("aria-expanded", "true");
+    }
+
+    inputEl.addEventListener("focus", () => {
+      renderBox();
+    });
+
+    inputEl.addEventListener("input", () => {
+      activeIdx = -1;
+      renderBox();
+    });
+
+    inputEl.addEventListener("keydown", (e) => {
+      const isOpen = !listbox.classList.contains("hidden");
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        if (!isOpen) renderBox();
+        if (!currentItems.length) return;
+        activeIdx = activeIdx + 1 >= currentItems.length ? 0 : activeIdx + 1;
+        syncActiveOption();
+        return;
+      }
+      if (e.key === "ArrowUp") {
+        e.preventDefault();
+        if (!isOpen) renderBox();
+        if (!currentItems.length) return;
+        activeIdx = activeIdx <= 0 ? currentItems.length - 1 : activeIdx - 1;
+        syncActiveOption();
+        return;
+      }
+      if (e.key === "Enter" && isOpen && activeIdx >= 0 && currentItems[activeIdx]) {
+        e.preventDefault();
+        const chosen = currentItems[activeIdx];
+        closeBox();
+        runSearch(chosen.query, { scroll: scrollOnSelect });
+        return;
+      }
+      if (e.key === "Escape" && isOpen) {
+        e.preventDefault();
+        e.stopPropagation();
+        closeBox();
+      }
+    });
+
+    listbox.addEventListener("mousedown", (e) => {
+      if (e.target.closest(".ac-option")) {
+        e.preventDefault();
+      }
+    });
+
+    listbox.addEventListener("click", (e) => {
+      const opt = e.target.closest(".ac-option");
+      if (!opt) return;
+      const q = opt.dataset.query || "";
+      closeBox();
+      if (q) runSearch(q, { scroll: scrollOnSelect });
+    });
+
+    return closeBox;
+  }
+
+  const closeHeaderAc = attachAutocomplete(
+    headerSearchForm,
+    headerSearchInput,
+    "header-search-listbox",
+    { scrollOnSelect: true }
+  );
+  const closeMobileAc = attachAutocomplete(
+    mobileSearchForm,
+    mobileSearchInput,
+    "mobile-search-listbox",
+    { scrollOnSelect: false }
+  );
+  closeAllAutocomplete = () => {
+    closeHeaderAc();
+    closeMobileAc();
+  };
 
   // Event Wiring
   [headerSearchInput, mobileSearchInput].forEach((inp) => {
@@ -1709,6 +2254,7 @@
 
   [headerSearchClear, mobileSearchClear].forEach((btn) => {
     btn?.addEventListener("click", () => {
+      closeAllAutocomplete();
       state.query = "";
       setSearchValue("");
       fetchItems({ append: false });
@@ -1796,6 +2342,11 @@
     fetchItems({ append: false });
   });
 
+  multiStoreSwitchEl?.addEventListener("click", () => {
+    state.multiStoreOnly = !state.multiStoreOnly;
+    fetchItems({ append: false });
+  });
+
   couponSwitchEl?.addEventListener("click", () => {
     state.couponOnly = !state.couponOnly;
     fetchItems({ append: false });
@@ -1817,6 +2368,7 @@
     else if (k === "origin") state.origin = "all";
     else if (k === "price") { state.minPrice = ""; state.maxPrice = ""; }
     else if (k === "discount") state.minDiscount = "";
+    else if (k === "multi_store") state.multiStoreOnly = false;
     else if (k === "coupon") state.couponOnly = false;
     else if (k === "sort") state.sort = "default";
     fetchItems({ append: false });
@@ -2013,14 +2565,18 @@
       const meta = extractTrackMeta(go);
       sendTrackEvent("coupon_copy", { ...meta, coupon_code: go.dataset.copy });
       copyText(go.dataset.copy, `✓ Cupom ${go.dataset.copy} copiado!`, go);
-      trackOutboundConversion(meta);
-      if (go.dataset.url) window.open(go.dataset.url, "_blank", "noopener,noreferrer");
+      const safeGoUrl = safeHttpUrl(go.dataset.url);
+      if (safeGoUrl) {
+        trackOutboundConversion(meta);
+        window.open(safeGoUrl, "_blank", "noopener,noreferrer");
+      }
       return;
     }
     const share = e.target.closest(".btn-share-icon");
     if (share) {
       const txt = share.dataset.shareText || "Oferta no DesconDrop";
-      const url = share.dataset.shareUrl || window.location.href;
+      const fallbackLocUrl = safeHttpUrl(window.location.href, "https://descondrop.com/");
+      const url = safeHttpUrl(share.dataset.shareUrl, fallbackLocUrl);
       if (navigator.share) {
         navigator.share({ title: "DesconDrop", text: txt, url }).catch(() => {});
       } else {
@@ -2036,12 +2592,14 @@
 
   document.getElementById("hero-highlight")?.addEventListener("click", (e) => {
     const href = e.currentTarget?.getAttribute("href") || "";
-    if (href.startsWith("http")) trackOutboundConversion(extractTrackMeta(e.currentTarget));
+    if (safeHttpUrl(href)) trackOutboundConversion(extractTrackMeta(e.currentTarget));
   });
 
   tickerTrack?.addEventListener("click", (e) => {
     const item = e.target.closest("a.ticker-item");
-    if (item) trackOutboundConversion(extractTrackMeta(item));
+    if (item && safeHttpUrl(item.getAttribute("href"))) {
+      trackOutboundConversion(extractTrackMeta(item));
+    }
   });
 
   amazonSearchBtn?.addEventListener("click", () => {
@@ -2052,13 +2610,13 @@
     });
   });
 
-  document.querySelectorAll("[data-track-ext='edge']").forEach((extBtn) => {
-    extBtn.addEventListener("click", () => {
-      sendTrackEvent("outbound_click", {
-        store: "Microsoft Edge Add-ons",
-        provider: "extension",
-        title: "Extensão DesconDrop - Microsoft Edge",
-      });
+  document.addEventListener("click", (e) => {
+    const extBtn = e.target.closest?.("[data-track-ext='edge']");
+    if (!extBtn) return;
+    sendTrackEvent("outbound_click", {
+      store: "Microsoft Edge Add-ons",
+      provider: "extension",
+      title: "Extensão DesconDrop - Microsoft Edge",
     });
   });
 
@@ -2097,6 +2655,7 @@
   const pMin = sanitizePriceBound(urlParams.get("min_price"));
   const pMax = sanitizePriceBound(urlParams.get("max_price"));
   const pDisc = urlParams.get("min_discount");
+  const pMulti = urlParams.get("multi_store");
   const pCoup = urlParams.get("coupon_only");
   const pSort = urlParams.get("sort");
   const pQ = urlParams.get("q");
@@ -2122,6 +2681,7 @@
   if (pMin) state.minPrice = pMin;
   if (pMax) state.maxPrice = pMax;
   if (pDisc && ["15", "25", "40"].includes(pDisc)) state.minDiscount = pDisc;
+  if (pMulti === "1" || pMulti === "true") state.multiStoreOnly = true;
   if (pCoup === "1" || pCoup === "true") state.couponOnly = true;
   if (pSort && VALID_SORTS.has(pSort)) state.sort = pSort;
   if (pQ && pQ.trim().length >= 2) {
@@ -2188,9 +2748,80 @@
   drawerInstallBtn?.addEventListener("click", triggerInstall);
   iosTipClose?.addEventListener("click", () => iosTipEl?.classList.add("hidden"));
 
+  // Subtle Microsoft Edge Desktop Extension Invite (Edge Desktop >= 960px only, dismissible via localStorage)
+  function initEdgeDesktopInvite() {
+    if (isStandalone) return;
+    const ua = String(window.navigator?.userAgent || "");
+    if (!/\bEdg\//.test(ua)) return;
+    if (/EdgA\/|EdgiOS\/|Android|webOS|iPhone|iPad|iPod|Mobile|Windows Phone/i.test(ua)) return;
+    try {
+      if (window.localStorage?.getItem(EDGE_INVITE_DISMISS_KEY) === "1") return;
+    } catch (_err) {
+      // continue if storage restricted
+    }
+
+    const headerEl = document.querySelector(".cmd-header");
+    if (!headerEl) return;
+
+    const safeEdgeUrl = safeHttpUrl(EDGE_EXTENSION_URL);
+    if (!safeEdgeUrl) return;
+
+    const bar = document.createElement("div");
+    bar.id = "edge-desktop-invite";
+    bar.className = `edge-invite-bar${window.innerWidth >= 960 ? "" : " hidden"}`;
+    bar.setAttribute("role", "region");
+    bar.setAttribute("aria-label", "Convite da extensão DesconDrop para Microsoft Edge");
+    bar.innerHTML = `
+      <div class="shell edge-invite-inner">
+        <div class="edge-invite-pill">
+          <span class="edge-invite-badge">
+            <i class="pulse-dot" aria-hidden="true"></i>
+            Microsoft Edge detectado
+          </span>
+          <span class="edge-invite-text">
+            Compare preços automaticamente direto na página da <strong>KaBuM!</strong>, <strong>Gigantec</strong>, <strong>Amazon</strong> e <strong>Shopee</strong>.
+          </span>
+          <a
+            class="edge-invite-cta"
+            href="${escapeHtml(safeEdgeUrl)}"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-track-ext="edge"
+          >
+            Instalar extensão grátis ↗
+          </a>
+          <button type="button" class="edge-invite-close" aria-label="Dispensar convite da extensão">×</button>
+        </div>
+      </div>
+    `;
+    headerEl.insertAdjacentElement("afterend", bar);
+
+    let dismissed = false;
+    bar.querySelector(".edge-invite-close")?.addEventListener("click", () => {
+      dismissed = true;
+      bar.classList.add("hidden");
+      try {
+        window.localStorage?.setItem(EDGE_INVITE_DISMISS_KEY, "1");
+      } catch (_err) {
+        // ignore storage errors
+      }
+    });
+
+    window.addEventListener(
+      "resize",
+      () => {
+        if (dismissed) return;
+        bar.classList.toggle("hidden", window.innerWidth < 960);
+      },
+      { passive: true }
+    );
+  }
+
+  initEdgeDesktopInvite();
+
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register(`${assetPrefix}sw.js?v=12`).catch(() => {});
+      navigator.serviceWorker.register(`${assetPrefix}sw.js?v=13`).catch(() => {});
     });
   }
 

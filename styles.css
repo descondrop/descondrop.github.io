@@ -171,7 +171,7 @@ input[type="number"] {
 .cmd-header {
   position: sticky;
   top: 0;
-  z-index: 80;
+  z-index: 120;
   min-height: calc(var(--header-h) + env(safe-area-inset-top, 0px));
   padding-top: env(safe-area-inset-top, 0px);
   background: rgba(7, 10, 8, 0.86);
@@ -288,6 +288,217 @@ input[type="number"] {
 .cmd-clear:hover {
   background: rgba(245, 158, 11, 0.25);
   color: var(--amber-bright);
+}
+
+/* Smart Instant Search Autocomplete (Desktop & Mobile) */
+.search-suggest {
+  position: absolute;
+  top: calc(100% + 7px);
+  left: 0;
+  right: 0;
+  z-index: 130;
+  background: #0e1410;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 13px;
+  padding: 6px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 24px 54px rgba(0, 0, 0, 0.86);
+  max-height: 360px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: ddPopIn 0.14s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ac-head {
+  padding: 5px 10px 4px;
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.ac-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  font-size: 0.83rem;
+  font-weight: 600;
+  color: var(--text-soft);
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.ac-option:hover,
+.ac-option.is-active {
+  background: rgba(245, 158, 11, 0.13);
+  color: var(--text);
+}
+
+.ac-option.is-active {
+  box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.38);
+}
+
+.ac-opt-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.ac-opt-ico {
+  font-size: 0.88rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.ac-opt-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ac-mark {
+  background: rgba(245, 158, 11, 0.2);
+  color: var(--amber-bright);
+  font-weight: 800;
+  border-radius: 4px;
+  padding: 0 2px;
+}
+
+.ac-opt-tag {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--muted);
+}
+
+.ac-opt-tag.ac-tag-pc {
+  background: rgba(56, 189, 248, 0.11);
+  border-color: rgba(56, 189, 248, 0.28);
+  color: #7dd3fc;
+}
+
+.ac-opt-tag.ac-tag-manga {
+  background: rgba(251, 113, 133, 0.11);
+  border-color: rgba(251, 113, 133, 0.28);
+  color: #fda4af;
+}
+
+.ac-opt-tag.ac-tag-live {
+  background: rgba(132, 204, 22, 0.13);
+  border-color: rgba(163, 230, 53, 0.34);
+  color: var(--lime-bright);
+}
+
+/* Subtle Microsoft Edge Desktop Extension Invite Bar */
+.edge-invite-bar {
+  background: linear-gradient(
+    90deg,
+    rgba(9, 14, 12, 0.96) 0%,
+    rgba(13, 24, 22, 0.95) 50%,
+    rgba(9, 14, 12, 0.96) 100%
+  );
+  border-bottom: 1px solid rgba(56, 189, 248, 0.22);
+  padding: 7px 0;
+}
+
+.edge-invite-inner {
+  display: flex;
+  justify-content: center;
+}
+
+.edge-invite-pill {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 4px 8px 4px 11px;
+  border-radius: 999px;
+  background: rgba(15, 23, 20, 0.85);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  font-size: 0.78rem;
+  color: var(--text-soft);
+}
+
+.edge-invite-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #7dd3fc;
+  white-space: nowrap;
+}
+
+.edge-invite-text strong {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.edge-invite-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.24), rgba(132, 204, 22, 0.22));
+  border: 1px solid rgba(56, 189, 248, 0.52);
+  color: #e0f2fe;
+  font-size: 0.75rem;
+  font-weight: 800;
+  white-space: nowrap;
+  transition: filter 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.edge-invite-cta:hover {
+  filter: brightness(1.12);
+  border-color: rgba(163, 230, 53, 0.75);
+  transform: translateY(-1px);
+}
+
+.edge-invite-close {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: color 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+}
+
+.edge-invite-close:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.26);
+}
+
+@media (max-width: 959px) {
+  .edge-invite-bar {
+    display: none !important;
+  }
 }
 
 .cmd-links {
@@ -2493,11 +2704,37 @@ input[type="number"] {
   color: var(--amber-bright);
 }
 
+.deal-card.is-multi-store {
+  border-color: rgba(245, 158, 11, 0.26);
+  box-shadow:
+    inset 0 1px 0 rgba(251, 191, 36, 0.16),
+    0 8px 24px rgba(0, 0, 0, 0.28);
+}
+
+.deal-card.is-multi-store::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 16px;
+  right: 16px;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(251, 191, 36, 0.65),
+    rgba(163, 230, 53, 0.6),
+    transparent
+  );
+  pointer-events: none;
+  z-index: 4;
+}
+
 .deal-store-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 5px 8px;
   font-size: 0.77rem;
   color: var(--muted);
 }
@@ -2544,6 +2781,27 @@ input[type="number"] {
   color: var(--lime-bright);
   white-space: nowrap;
   flex-shrink: 0;
+}
+
+.stores-pill.stores-pill-multi {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.2), rgba(132, 204, 22, 0.15));
+  border: 1px solid rgba(245, 158, 11, 0.48);
+  color: #fde68a;
+  font-size: 0.67rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  box-shadow: 0 2px 10px rgba(245, 158, 11, 0.12);
+}
+
+.verified-label {
+  font-size: 0.73rem;
+  color: var(--muted);
+  white-space: nowrap;
 }
 
 .deal-perks {
@@ -3229,7 +3487,7 @@ footer {
   left: 50%;
   bottom: 28px;
   transform: translate(-50%, 16px);
-  z-index: 120;
+  z-index: 140;
   padding: 10px 18px;
   border-radius: 999px;
   background: #142117;
@@ -3311,7 +3569,7 @@ footer {
   .filter-backdrop {
     position: fixed;
     inset: 0;
-    z-index: 98;
+    z-index: 128;
     background: rgba(0, 0, 0, 0.68);
     backdrop-filter: blur(4px);
     -webkit-backdrop-filter: blur(4px);
@@ -3332,7 +3590,7 @@ footer {
     right: 0;
     bottom: 0;
     top: auto;
-    z-index: 100;
+    z-index: 132;
     max-height: 85vh;
     max-height: 85dvh;
     border-radius: 22px 22px 0 0;
@@ -3657,9 +3915,15 @@ footer {
 
 /* Mobile inline search bar (hidden on desktop because search lives in header) */
 .mobile-search-bar {
+  position: relative;
   display: none;
   gap: 8px;
   align-items: center;
+}
+
+.mobile-search-bar .search-suggest {
+  z-index: 94;
+  max-height: 290px;
 }
 
 .mobile-search-wrap {
@@ -3680,6 +3944,11 @@ footer {
   font-size: 16px;
   color: var(--text);
   outline: none;
+}
+
+.mobile-search-wrap input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  display: none;
 }
 
 .mobile-search-wrap input:focus {
@@ -3746,6 +4015,7 @@ footer {
   .skeleton-card,
   .mobile-drawer,
   .dd-menu,
+  .search-suggest,
   .reveal-item {
     animation: none !important;
     transition: none !important;
