@@ -2219,9 +2219,16 @@
     function bindThumbFallbacks() {
       listbox.querySelectorAll("img.ac-prod-img:not([data-bound])").forEach((img) => {
         img.dataset.bound = "1";
+        const thumb = img.closest(".ac-prod-thumb");
+        const markReady = () => thumb?.classList.add("is-loaded");
+        if (img.complete && img.naturalWidth > 0) {
+          markReady();
+        } else {
+          img.addEventListener("load", markReady, { once: true });
+        }
         img.addEventListener("error", () => {
           img.src = fallbackIconUrl;
-          img.closest(".ac-prod-thumb")?.classList.add("is-fallback");
+          thumb?.classList.add("is-fallback", "is-loaded");
         });
       });
     }
@@ -2378,7 +2385,7 @@
         })
       );
       localTerms.slice(2).forEach(pushTerm);
-      const finalTerms = mergedTerms.slice(0, 4);
+      const finalTerms = mergedTerms.slice(0, 3);
 
       const parts = [];
 
@@ -2416,7 +2423,7 @@
         parts.push(
           `<div class="ac-head ac-head-products" aria-hidden="true">⚡ Produtos no radar${countLabel}${fuzzyNote}</div>`
         );
-        apiProducts.slice(0, 5).forEach((p) => {
+        apiProducts.slice(0, 4).forEach((p) => {
           const idx = navItems.length;
           navItems.push({ kind: "product", product: p });
           parts.push(buildProductRowHtml(p, idx, cleanVal));

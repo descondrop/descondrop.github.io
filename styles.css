@@ -447,7 +447,7 @@ input[type="number"] {
   width: 48px;
   height: 48px;
   border-radius: 10px;
-  background: #ffffff;
+  background: #161f19;
   border: 1px solid rgba(255, 255, 255, 0.12);
   display: flex;
   align-items: center;
@@ -455,6 +455,11 @@ input[type="number"] {
   overflow: hidden;
   flex-shrink: 0;
   padding: 3px;
+  transition: background 0.16s ease;
+}
+
+.ac-prod-thumb.is-loaded:not(.is-fallback) {
+  background: #ffffff;
 }
 
 .ac-prod-thumb.is-fallback {
@@ -467,6 +472,12 @@ input[type="number"] {
   height: 100%;
   object-fit: contain;
   display: block;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+
+.ac-prod-thumb.is-loaded .ac-prod-img {
+  opacity: 1;
 }
 
 .ac-prod-info {
@@ -575,10 +586,13 @@ input[type="number"] {
 }
 
 .ac-live-cta {
+  position: sticky;
+  bottom: -6px;
+  z-index: 2;
   margin-top: 4px;
-  padding-top: 9px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(163, 230, 53, 0.05);
+  padding: 9px 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  background: #111914;
   color: var(--text);
 }
 
