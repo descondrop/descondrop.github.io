@@ -38,7 +38,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700;800&family=Space+Grotesk:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=15" />
+  <link rel="stylesheet" href="styles.css?v=16" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -62,7 +62,11 @@
         "name": "DesconDrop",
         "url": "https://descondrop.com/",
         "logo": "https://descondrop.com/assets/icon-512.png",
-        "sameAs": ["https://t.me/descondrop"]
+        "sameAs": [
+          "https://t.me/descondrop",
+          "https://microsoftedge.microsoft.com/addons/detail/ejifabgcjnmlibonbahcldfiohmpihen",
+          "https://addons.mozilla.org/pt-BR/firefox/addon/descondrop/"
+        ]
       },
       {
         "@type": "FAQPage",
@@ -154,7 +158,7 @@
           <a href="categorias/placas-de-video.html" class="drawer-link"><span>🎮 Placas de Vídeo RTX &amp; RX</span><span>→</span></a>
           <a href="categorias/mangas.html" class="drawer-link"><span>📚 Hub Mangás &amp; Coleções</span><span>→</span></a>
           <a href="#comparador" class="drawer-link" data-open-coupons="true"><span>🎟️ Cupons Verificados</span><span>→</span></a>
-          <a href="#extensao" class="drawer-link"><span>🧩 Extensão para Navegador</span><span>→</span></a>
+          <a href="#extensao" class="drawer-link"><span>🧩 Extensão (Edge &amp; Firefox)</span><span>→</span></a>
           <a href="privacidade.html" class="drawer-link"><span>🔒 Política de Privacidade</span><span>→</span></a>
         </div>
         <div class="mobile-drawer-actions">
@@ -240,7 +244,7 @@
       </div>
     </section>
 
-    <!-- Official Browser Extension Showcase (Edge Active + Firefox Pending Approval) -->
+    <!-- Official Browser Extension Showcase (Microsoft Edge + Mozilla Firefox Official) -->
     <section id="extensao" class="ext-section" aria-label="Extensão oficial DesconDrop para navegadores">
       <div class="shell">
         <div class="ext-banner">
@@ -250,6 +254,7 @@
                 <i class="pulse-dot" aria-hidden="true"></i>
                 Extensão Oficial DesconDrop
               </span>
+              <span class="ext-launch-pill">✨ Agora disponível no Edge e Firefox!</span>
               <span class="ext-perks-pill">Leve · Zero spam · Sem cadastro</span>
             </div>
             <h2 class="ext-title">
@@ -295,27 +300,47 @@
               </span>
             </a>
 
-            <button
-              type="button"
+            <a
               id="ext-firefox-btn"
               class="ext-btn ext-btn-firefox"
-              disabled
-              aria-disabled="true"
-              title="Aguardando aprovação na loja oficial da Mozilla"
+              href="https://addons.mozilla.org/pt-BR/firefox/addon/descondrop/"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-track-ext="firefox"
             >
               <span class="ext-btn-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="21" height="21" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M12 2.25c-5.38 0-9.75 4.37-9.75 9.75s4.37 9.75 9.75 9.75 9.75-4.37 9.75-9.75c0-2.46-.92-4.71-2.43-6.43-.38 1.24-.22 2.52.2 3.45-.78-.98-1.88-1.66-3.17-1.91.55.87.77 1.94.55 2.98-.52-.54-1.26-.88-2.08-.88-1.59 0-2.88 1.29-2.88 2.88 0 1.66 1.35 3 3.01 3 1.27 0 2.36-.78 2.8-1.89.31 2.5-1.63 4.78-4.21 4.78-2.45 0-4.44-1.99-4.44-4.44 0-1.98 1.29-3.65 3.08-4.23.38-1.58 1.48-2.87 2.94-3.54A9.7 9.7 0 0 0 12 2.25Z" fill="#8e9992" />
-                  <circle cx="12" cy="12" r="9.1" stroke="#758079" stroke-width="1.1" stroke-opacity="0.55" />
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <defs>
+                    <radialGradient id="ddFxCore" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(12.2 12.6) scale(7.4)">
+                      <stop offset="0%" stop-color="#c084fc" />
+                      <stop offset="52%" stop-color="#9333ea" />
+                      <stop offset="100%" stop-color="#581c87" />
+                    </radialGradient>
+                    <linearGradient id="ddFxFlame" x1="3" y1="2.5" x2="20.8" y2="21.2" gradientUnits="userSpaceOnUse">
+                      <stop offset="0%" stop-color="#fde047" />
+                      <stop offset="32%" stop-color="#fb923c" />
+                      <stop offset="68%" stop-color="#f97316" />
+                      <stop offset="100%" stop-color="#e11d48" />
+                    </linearGradient>
+                    <linearGradient id="ddFxTail" x1="19.5" y1="3.5" x2="5.5" y2="19.5" gradientUnits="userSpaceOnUse">
+                      <stop offset="0%" stop-color="#fbbf24" />
+                      <stop offset="50%" stop-color="#f97316" />
+                      <stop offset="100%" stop-color="#a855f7" />
+                    </linearGradient>
+                  </defs>
+                  <circle cx="12" cy="12.35" r="6.35" fill="url(#ddFxCore)" />
+                  <path d="M19.32 5.57c-.38 1.24-.22 2.52.2 3.45-.78-.98-1.88-1.66-3.17-1.91.55.87.77 1.94.55 2.98-.52-.54-1.26-.88-2.08-.88-1.59 0-2.88 1.29-2.88 2.88 0 1.66 1.35 3 3.01 3 1.27 0 2.36-.78 2.8-1.89.31 2.5-1.63 4.78-4.21 4.78-2.45 0-4.44-1.99-4.44-4.44 0-1.98 1.29-3.65 3.08-4.23.38-1.58 1.48-2.87 2.94-3.54A9.7 9.7 0 0 0 12 2.25c-5.38 0-9.75 4.37-9.75 9.75s4.37 9.75 9.75 9.75 9.75-4.37 9.75-9.75c0-2.46-.92-4.71-2.43-6.43Z" fill="url(#ddFxFlame)" />
+                  <path d="M17.75 17.98c1.62-1.52 2.68-3.68 2.68-6.1 0-2.16-.8-4.14-2.13-5.66-.19.99-.03 2.02.34 2.8-.72-.78-1.69-1.33-2.81-1.53.43.76.6 1.67.41 2.56.92.73 1.51 1.86 1.51 3.13 0 2.21-1.79 4-4 4-1.48 0-2.77-.8-3.46-1.99.64 2.18 2.66 3.77 5.05 3.77.87 0 1.7-.21 2.41-.98Z" fill="url(#ddFxTail)" fill-opacity="0.72" />
                 </svg>
               </span>
               <span class="ext-btn-content">
                 <span class="ext-btn-row">
-                  <span class="ext-btn-label">Firefox · Em aprovação</span>
+                  <span class="ext-btn-label">Instalar no Mozilla Firefox</span>
+                  <span class="ext-btn-arrow" aria-hidden="true">↗</span>
                 </span>
-                <span class="ext-btn-sub">Aguardando aprovação na loja oficial da Mozilla</span>
+                <span class="ext-btn-badge">✓ Oficial · Grátis</span>
               </span>
-            </button>
+            </a>
           </div>
         </div>
       </div>
@@ -516,7 +541,7 @@
         <a href="categorias/pc-gamer.html">PC Gamer</a>
         <a href="categorias/placas-de-video.html">Placas de Vídeo</a>
         <a href="categorias/mangas.html">Mangás</a>
-        <a href="#extensao">Extensão (Edge)</a>
+        <a href="#extensao">Extensão (Edge &amp; Firefox)</a>
         <a href="https://t.me/descondrop" target="_blank" rel="noopener noreferrer">Telegram (@descondrop)</a>
         <a href="privacidade.html">Privacidade</a>
         <a href="mailto:contato.descondrop@gmail.com">Contato</a>
@@ -551,6 +576,6 @@
   <button type="button" id="scroll-top-btn" class="scroll-top-btn hidden" aria-label="Voltar ao topo">↑</button>
   <div id="dd-toast" class="dd-toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=15" defer></script>
+  <script src="app.js?v=16" defer></script>
 </body>
 </html>

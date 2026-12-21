@@ -4,7 +4,10 @@
   const GOOGLE_ADS_OUTBOUND_SEND_TO = "AW-18641721657/dCY4CN2w8s4dELmyiLlF";
   const EDGE_EXTENSION_URL =
     "https://microsoftedge.microsoft.com/addons/detail/ejifabgcjnmlibonbahcldfiohmpihen";
+  const FIREFOX_EXTENSION_URL =
+    "https://addons.mozilla.org/pt-BR/firefox/addon/descondrop/";
   const EDGE_INVITE_DISMISS_KEY = "dd_edge_invite_dismissed_v1";
+  const FIREFOX_INVITE_DISMISS_KEY = "dd_firefox_invite_dismissed_v1";
   const RECENT_SEARCHES_KEY = "dd_recent_searches_v1";
   const PAGE_SIZE = 12;
   const MULTI_STORE_BATCH_SIZE = 50;
@@ -192,6 +195,35 @@
       // Reject malformed, relative, javascript:, data:, vbscript:, etc.
     }
     return fallback;
+  }
+
+  function isBlockedCrossOriginImageHost(hostname) {
+    const h = String(hostname || "").toLowerCase();
+    return h === "gigantec.com.br" || h.endsWith(".gigantec.com.br");
+  }
+
+  function safeRenderableImageUrl(raw, fallback = null) {
+    const safe = safeHttpUrl(raw, null);
+    if (!safe) return fallback;
+    try {
+      const parsed = new URL(safe);
+      if (isBlockedCrossOriginImageHost(parsed.hostname)) return fallback;
+    } catch (_err) {
+      return fallback;
+    }
+    return safe;
+  }
+
+  function resolveCardImageUrl(item) {
+    const direct = safeRenderableImageUrl(item?.image_url, null);
+    if (direct) return direct;
+    if (Array.isArray(item?.offers)) {
+      for (const off of item.offers) {
+        const alt = safeRenderableImageUrl(off?.image_url, null);
+        if (alt) return alt;
+      }
+    }
+    return null;
   }
   function prefersReducedMotion() {
     return (
@@ -1015,7 +1047,7 @@
     const normTitle = normalizeText(item.title);
     const isFiller = HERO_FILLER_RE.test(normTitle);
     const isHeavy = HERO_HEAVYWEIGHT_RE.test(normTitle);
-    const hasImg = Boolean(safeHttpUrl(item.image_url));
+    const hasImg = Boolean(resolveCardImageUrl(item));
     const niche = String(item.niche || "");
     const isManga = item.category === "manga";
 
@@ -1064,7 +1096,7 @@
     return score;
   }
 
-  function pickHeroDrop(items, featuredDeal = null) {
+  function rankHeroCandidates(items, featuredDeal = null) {
     const pool = [];
     const seen = new Set();
     const pushCand = (c) => {
@@ -1076,19 +1108,19 @@
     };
     pushCand(featuredDeal);
     if (Array.isArray(items)) items.forEach(pushCand);
-    if (!pool.length) return null;
+    if (!pool.length) return [];
 
-    const qualityPool = pool.filter((c) => {
+    const withImgPool = pool.filter((c) => Boolean(resolveCardImageUrl(c)));
+    const qualityPool = withImgPool.filter((c) => {
       const price = Number(c.best_price || 0);
       const isFiller = HERO_FILLER_RE.test(normalizeText(c.title));
-      const hasImg = Boolean(safeHttpUrl(c.image_url));
       const minTicket = c.category === "manga" ? 40 : 95;
-      return !isFiller && hasImg && price >= minTicket;
+      return !isFiller && price >= minTicket;
     });
 
-    const candidates = qualityPool.length ? qualityPool : pool;
+    const candidates = qualityPool.length ? qualityPool : withImgPool.length ? withImgPool : pool;
     candidates.sort((a, b) => scoreHeroCandidate(b) - scoreHeroCandidate(a));
-    return candidates[0] || null;
+    return candidates;
   }
 
   function extractDealCoupon(d) {
@@ -1276,7 +1308,7 @@
   }
 
   // Featured Bento Drop Card
-  function updateHeroHighlight(item) {
+  function updateHeroHighlight(item, fallbackQueue = []) {
     if (!item) return;
     const cardEl = document.getElementById("hero-highlight");
     if (!cardEl) return;
@@ -1314,19 +1346,24 @@
       pillEl.textContent = item.savings_percent > 0 ? `-${item.savings_percent}% DROP` : "OFERTA DESTAQUE";
     }
     if (imgEl) {
-      const safeHeroImg = safeHttpUrl(item.image_url);
+      const safeHeroImg = resolveCardImageUrl(item);
+      imgEl.onerror = null;
       if (safeHeroImg) {
         thumbWrap?.classList.remove("is-fallback");
+        imgEl.onerror = () => {
+          imgEl.onerror = null;
+          if (Array.isArray(fallbackQueue) && fallbackQueue.length > 0) {
+            updateHeroHighlight(fallbackQueue[0], fallbackQueue.slice(1));
+            return;
+          }
+          imgEl.src = fallbackIconUrl;
+          thumbWrap?.classList.add("is-fallback");
+        };
         imgEl.src = safeHeroImg;
         imgEl.alt = item.title || "Oferta em destaque";
-        imgEl.addEventListener(
-          "error",
-          () => {
-            imgEl.src = fallbackIconUrl;
-            thumbWrap?.classList.add("is-fallback");
-          },
-          { once: true }
-        );
+      } else if (Array.isArray(fallbackQueue) && fallbackQueue.length > 0) {
+        updateHeroHighlight(fallbackQueue[0], fallbackQueue.slice(1));
+        return;
       } else {
         imgEl.src = fallbackIconUrl;
         thumbWrap?.classList.add("is-fallback");
@@ -1359,7 +1396,7 @@
     const safeDealUrl = safeHttpUrl(d.affiliate_url, "#comparador");
     const dealTargetAttrs =
       safeDealUrl !== "#comparador" ? ' target="_blank" rel="noopener noreferrer"' : "";
-    const safeImgUrl = safeHttpUrl(d.image_url);
+    const safeImgUrl = resolveCardImageUrl(d);
     const safeShareAttrUrl = safeHttpUrl(d.affiliate_url, "");
 
     const isLocalBr = d.is_local_br !== undefined ? Boolean(d.is_local_br) : d.source !== "aliexpress";
@@ -1905,8 +1942,10 @@
           !state.store &&
           !state.query;
         if (isDefaultHomeFeed || !state.heroPopulated) {
-          const heroPick = pickHeroDrop(items, featuredDeal);
-          if (heroPick) updateHeroHighlight(heroPick);
+          const heroRanked = rankHeroCandidates(items, featuredDeal);
+          if (heroRanked.length) {
+            updateHeroHighlight(heroRanked[0], heroRanked.slice(1, 6));
+          }
         }
         populateTicker(items);
       }
@@ -2185,16 +2224,26 @@
     let navItems = [];
     let activeIdx = -1;
     let debounceTimer = null;
+    let liveStageTimer = null;
     let suggestAbort = null;
-    let lastFetchedKey = "";
+    let suggestReqSeq = 0;
 
-    function closeBox() {
+    function clearTimers() {
       if (debounceTimer) {
         clearTimeout(debounceTimer);
         debounceTimer = null;
       }
+      if (liveStageTimer) {
+        clearTimeout(liveStageTimer);
+        liveStageTimer = null;
+      }
+    }
+
+    function closeBox() {
+      clearTimers();
       suggestAbort?.abort();
       suggestAbort = null;
+      suggestReqSeq += 1;
       listbox.classList.add("hidden");
       listbox.classList.remove("is-rich");
       inputEl.setAttribute("aria-expanded", "false");
@@ -2233,20 +2282,25 @@
       });
     }
 
-    function buildProductRowHtml(p, idx, rawVal) {
+    function buildProductRowHtml(p, idx, rawVal, isLiveFetched = false) {
       const optId = `${listboxId}-opt-${idx}`;
       const safeUrl = safeHttpUrl(p.affiliate_url, "");
-      const safeImg = safeHttpUrl(p.image_url, fallbackIconUrl);
+      const resolvedImg = resolveCardImageUrl(p);
+      const safeImg = resolvedImg || fallbackIconUrl;
       const pct = Number(p.savings_percent || 0);
-      const discHtml = pct >= 5 ? `<span class="ac-prod-drop">-${Math.round(pct)}%</span>` : "";
+      const discHtml = pct >= 3 ? `<span class="ac-prod-drop">-${Math.round(pct)}%</span>` : "";
       const storesCount = Number(p.stores_compared || 1);
       const multiHtml =
         storesCount >= 2 ? `<span class="ac-prod-multi">⚖️ ${storesCount} lojas</span>` : "";
-      const officialHtml = p.is_official_store
-        ? `<span class="ac-prod-official" title="Loja Oficial">✓</span>`
-        : "";
+      const showLiveBadge = Boolean(isLiveFetched || p.live_fetched);
+      const liveHtml = showLiveBadge ? `<span class="ac-prod-live">⚡ Ao vivo</span>` : "";
+      const officialHtml =
+        p.is_official_store || isOfficialStoreItem(p)
+          ? `<span class="ac-prod-official" title="Loja Oficial">✓</span>`
+          : "";
       const originFlag = p.is_local_br === false ? "🌍" : "🇧🇷";
-      const isFallback = !p.image_url || safeImg === fallbackIconUrl;
+      const isFallback = !resolvedImg || safeImg === fallbackIconUrl;
+      const targetAttrs = safeUrl ? ' target="_blank" rel="noopener noreferrer"' : "";
 
       return `
         <a
@@ -2254,11 +2308,11 @@
           class="ac-option ac-product-opt${idx === activeIdx ? " is-active" : ""}"
           role="option"
           aria-selected="${idx === activeIdx}"
-          href="${escapeHtml(safeUrl || "#")}"
-          target="_blank"
-          rel="noopener noreferrer"
+          href="${escapeHtml(safeUrl || "#comparador")}"${targetAttrs}
           data-idx="${idx}"
           data-kind="product"
+          data-has-outbound="${safeUrl ? "1" : "0"}"
+          data-fallback-query="${escapeHtml(p.title || rawVal || "")}"
           data-track-store="${escapeHtml(p.store || "")}"
           data-track-provider="${escapeHtml(p.source || "")}"
           data-track-title="${escapeHtml(p.title || "")}"
@@ -2270,8 +2324,9 @@
           <span class="ac-prod-info">
             <span class="ac-prod-title">${highlightMatchHtml(p.title, rawVal)}</span>
             <span class="ac-prod-meta">
-              <span class="ac-prod-store">${originFlag} ${escapeHtml(p.store)}${officialHtml}</span>
+              <span class="ac-prod-store">${originFlag} ${escapeHtml(p.store || "Loja parceira")}${officialHtml}</span>
               ${multiHtml}
+              ${liveHtml}
             </span>
           </span>
           <span class="ac-prod-price-col">
@@ -2282,7 +2337,37 @@
       `;
     }
 
-    function renderBox({ remoteData = null, loadingRemote = false } = {}) {
+    function buildLoadingSkeletonHtml(isLiveFetchStage) {
+      const statusHtml = isLiveFetchStage
+        ? `<div class="ac-head ac-head-products ac-head-live-fetching" role="status">
+             <span class="ac-live-fetching-text">
+               <i class="pulse-dot" aria-hidden="true"></i>
+               <span>Buscando ofertas ao vivo na Shopee &amp; AliExpress...</span>
+             </span>
+             <span class="ac-live-pill">⚡ Ao vivo</span>
+           </div>`
+        : `<div class="ac-head ac-head-products" aria-hidden="true">
+             <span>⚡ Buscando produtos no radar...</span>
+           </div>`;
+
+      const rowCount = isLiveFetchStage ? 3 : 2;
+      const rows = Array.from({ length: rowCount })
+        .map(
+          () => `
+            <div class="ac-loading-row" aria-hidden="true">
+              <span class="ac-skel-thumb"></span>
+              <span class="ac-skel-lines">
+                <span class="ac-skel-line w75"></span>
+                <span class="ac-skel-line w45"></span>
+              </span>
+              <span class="ac-skel-price"></span>
+            </div>`
+        )
+        .join("");
+      return statusHtml + rows;
+    }
+
+    function renderBox({ remoteData = null, loadingRemote = false, liveFetchStage = false } = {}) {
       const rawVal = inputEl.value || "";
       const cleanVal = rawVal.trim();
       const normVal = normalizeText(cleanVal);
@@ -2362,6 +2447,7 @@
       const apiTerms = Array.isArray(remoteData?.terms) ? remoteData.terms : [];
       const apiProducts = Array.isArray(remoteData?.products) ? remoteData.products : [];
       const totalMatches = Number(remoteData?.total_matches || 0);
+      const isLiveFetched = Boolean(remoteData?.live_fetched);
 
       const mergedTerms = [];
       const seenTermNorm = new Set();
@@ -2380,7 +2466,12 @@
           label: t.label,
           query: t.query || t.label,
           cat: t.category || "pc",
-          tag: t.category === "manga" ? "Mangá" : "No radar",
+          tag:
+            t.category === "manga"
+              ? "Mangá"
+              : isLiveFetched
+              ? "⚡ Ao vivo"
+              : "No radar",
           isDynamic: true,
         })
       );
@@ -2418,24 +2509,26 @@
       }
 
       if (apiProducts.length) {
-        const fuzzyNote = remoteData?.fuzzy_used ? " · busca aproximada" : "";
+        const fuzzyNote = !isLiveFetched && remoteData?.fuzzy_used ? " · busca aproximada" : "";
         const countLabel = totalMatches > apiProducts.length ? ` (${totalMatches} encontrados)` : "";
+        const headLabel = isLiveFetched
+          ? `⚡ Ofertas encontradas ao vivo${countLabel}`
+          : `⚡ Produtos no radar${countLabel}${fuzzyNote}`;
+        const livePillHtml = isLiveFetched
+          ? `<span class="ac-live-pill"><i class="pulse-dot" aria-hidden="true"></i>⚡ Ao vivo</span>`
+          : "";
         parts.push(
-          `<div class="ac-head ac-head-products" aria-hidden="true">⚡ Produtos no radar${countLabel}${fuzzyNote}</div>`
+          `<div class="ac-head ac-head-products" aria-hidden="true"><span>${headLabel}</span>${livePillHtml}</div>`
         );
-        apiProducts.slice(0, 4).forEach((p) => {
+        apiProducts.slice(0, 5).forEach((p) => {
           const idx = navItems.length;
           navItems.push({ kind: "product", product: p });
-          parts.push(buildProductRowHtml(p, idx, cleanVal));
+          parts.push(buildProductRowHtml(p, idx, cleanVal, isLiveFetched));
         });
       } else if (loadingRemote && normVal.length >= 2) {
-        parts.push(
-          `<div class="ac-head ac-head-products" aria-hidden="true">⚡ Buscando produtos no radar...</div>` +
-            `<div class="ac-loading-row" aria-hidden="true">` +
-            `<span class="ac-skel-thumb"></span>` +
-            `<span class="ac-skel-lines"><span class="ac-skel-line w75"></span><span class="ac-skel-line w45"></span></span>` +
-            `</div>`
-        );
+        const showLiveFetchStatus =
+          Boolean(liveFetchStage) || (normVal.length >= 3 && localTerms.length === 0);
+        parts.push(buildLoadingSkeletonHtml(showLiveFetchStatus));
       }
 
       // Always offer a direct full live-search action (handles ANY query, even outside pre-indexed catalog!)
@@ -2480,16 +2573,14 @@
     }
 
     function scheduleRemoteSuggest() {
-      if (debounceTimer) {
-        clearTimeout(debounceTimer);
-        debounceTimer = null;
-      }
+      clearTimers();
+      suggestAbort?.abort();
+      suggestAbort = null;
+      const mySeq = ++suggestReqSeq;
+
       const cleanVal = (inputEl.value || "").trim();
       const normVal = normalizeText(cleanVal);
       if (normVal.length < 2) {
-        suggestAbort?.abort();
-        suggestAbort = null;
-        lastFetchedKey = "";
         renderBox();
         return;
       }
@@ -2501,24 +2592,44 @@
         return;
       }
 
-      // Render local terms + subtle shimmer immediately (0ms perceived latency)
-      renderBox({ remoteData: null, loadingRemote: true });
+      const hasLocalPreview = computeLocalTermSuggestions(cleanVal).length > 0;
+      const initialLiveStage = normVal.length >= 3 && !hasLocalPreview;
+
+      // Render local terms + shimmer immediately (0ms perceived latency)
+      renderBox({ remoteData: null, loadingRemote: true, liveFetchStage: initialLiveStage });
 
       debounceTimer = setTimeout(async () => {
         debounceTimer = null;
-        if (normalizeText(inputEl.value || "") !== normVal) return;
+        if (mySeq !== suggestReqSeq || normalizeText(inputEl.value || "") !== normVal) return;
 
-        suggestAbort?.abort();
-        suggestAbort = new AbortController();
-        lastFetchedKey = cacheKey;
+        const controller = new AbortController();
+        suggestAbort = controller;
+
+        if (!initialLiveStage && normVal.length >= 3) {
+          liveStageTimer = setTimeout(() => {
+            liveStageTimer = null;
+            if (mySeq !== suggestReqSeq || normalizeText(inputEl.value || "") !== normVal) return;
+            if (!listbox.classList.contains("hidden")) {
+              renderBox({ remoteData: null, loadingRemote: true, liveFetchStage: true });
+            }
+          }, 140);
+        }
 
         try {
           const qs = new URLSearchParams({ q: cleanVal, limit: "5" });
           if (activeCat !== "all") qs.set("category", activeCat);
-          const data = await apiFetchJson(`/api/suggest?${qs.toString()}`, suggestAbort.signal);
-          if (lastFetchedKey !== cacheKey || normalizeText(inputEl.value || "") !== normVal) return;
+          const data = await apiFetchJson(`/api/suggest?${qs.toString()}`, controller.signal);
+          if (liveStageTimer) {
+            clearTimeout(liveStageTimer);
+            liveStageTimer = null;
+          }
+          if (mySeq !== suggestReqSeq || normalizeText(inputEl.value || "") !== normVal) return;
 
-          if (suggestResultCache.size >= 60) {
+          if (Array.isArray(data?.products) && data.products.length) {
+            rememberLoadedDeals(data.products);
+          }
+
+          if (suggestResultCache.size >= 80) {
             const firstKey = suggestResultCache.keys().next().value;
             if (firstKey !== undefined) suggestResultCache.delete(firstKey);
           }
@@ -2528,12 +2639,20 @@
             renderBox({ remoteData: data, loadingRemote: false });
           }
         } catch (err) {
+          if (liveStageTimer) {
+            clearTimeout(liveStageTimer);
+            liveStageTimer = null;
+          }
           if (err && err.name === "AbortError") return;
-          if (normalizeText(inputEl.value || "") === normVal && !listbox.classList.contains("hidden")) {
+          if (
+            mySeq === suggestReqSeq &&
+            normalizeText(inputEl.value || "") === normVal &&
+            !listbox.classList.contains("hidden")
+          ) {
             renderBox({ remoteData: null, loadingRemote: false });
           }
         }
-      }, 160);
+      }, 155);
     }
 
     inputEl.addEventListener("focus", () => {
@@ -2577,6 +2696,8 @@
               price: Number(chosen.product.best_price || 0),
             });
             window.open(safeUrl, "_blank", "noopener,noreferrer");
+          } else {
+            runSearch(chosen.product.title || inputEl.value || "", { scroll: scrollOnSelect });
           }
         } else if (chosen.query) {
           runSearch(chosen.query, { scroll: scrollOnSelect });
@@ -2607,6 +2728,13 @@
       }
       const prodOpt = e.target.closest(".ac-product-opt");
       if (prodOpt) {
+        if (prodOpt.dataset.hasOutbound !== "1") {
+          e.preventDefault();
+          const fbQ = prodOpt.dataset.fallbackQuery || inputEl.value || "";
+          closeBox();
+          if (fbQ) runSearch(fbQ, { scroll: scrollOnSelect });
+          return;
+        }
         const meta = extractTrackMeta(prodOpt);
         trackOutboundConversion(meta);
         closeBox();
@@ -3008,13 +3136,22 @@
   });
 
   document.addEventListener("click", (e) => {
-    const extBtn = e.target.closest?.("[data-track-ext='edge']");
+    const extBtn = e.target.closest?.("[data-track-ext]");
     if (!extBtn) return;
-    sendTrackEvent("outbound_click", {
-      store: "Microsoft Edge Add-ons",
-      provider: "extension",
-      title: "Extensão DesconDrop - Microsoft Edge",
-    });
+    const extKind = String(extBtn.dataset.trackExt || "").trim().toLowerCase();
+    if (extKind === "firefox") {
+      sendTrackEvent("outbound_click", {
+        store: "Mozilla Firefox Add-ons",
+        provider: "extension_firefox",
+        title: "Extensão DesconDrop - Mozilla Firefox",
+      });
+    } else if (extKind === "edge") {
+      sendTrackEvent("outbound_click", {
+        store: "Microsoft Edge Add-ons",
+        provider: "extension_edge",
+        title: "Extensão DesconDrop - Microsoft Edge",
+      });
+    }
   });
 
   // Tasteful Desktop Cursor Spotlight on Deal Cards
@@ -3145,14 +3282,27 @@
   drawerInstallBtn?.addEventListener("click", triggerInstall);
   iosTipClose?.addEventListener("click", () => iosTipEl?.classList.add("hidden"));
 
-  // Subtle Microsoft Edge Desktop Extension Invite (Edge Desktop >= 960px only, dismissible via localStorage)
-  function initEdgeDesktopInvite() {
+  // Subtle Desktop Extension Invite for Microsoft Edge & Mozilla Firefox (Desktop >= 960px only, dismissible via localStorage)
+  function detectDesktopExtensionBrowser(uaRaw) {
+    const ua = String(uaRaw || "");
+    if (!ua) return null;
+    if (/EdgA\/|EdgiOS\/|FxiOS\/|Android|webOS|iPhone|iPad|iPod|Mobile|Tablet|Windows Phone/i.test(ua)) {
+      return null;
+    }
+    if (/\bEdg\//.test(ua)) return "edge";
+    if (/\bFirefox\//.test(ua) && !/Seamonkey\//i.test(ua)) return "firefox";
+    return null;
+  }
+
+  function initBrowserExtensionInvite() {
     if (isStandalone) return;
-    const ua = String(window.navigator?.userAgent || "");
-    if (!/\bEdg\//.test(ua)) return;
-    if (/EdgA\/|EdgiOS\/|Android|webOS|iPhone|iPad|iPod|Mobile|Windows Phone/i.test(ua)) return;
+    const browserKind = detectDesktopExtensionBrowser(window.navigator?.userAgent || "");
+    if (!browserKind) return;
+
+    const isFirefox = browserKind === "firefox";
+    const dismissKey = isFirefox ? FIREFOX_INVITE_DISMISS_KEY : EDGE_INVITE_DISMISS_KEY;
     try {
-      if (window.localStorage?.getItem(EDGE_INVITE_DISMISS_KEY) === "1") return;
+      if (window.localStorage?.getItem(dismissKey) === "1") return;
     } catch (_err) {
       // continue if storage restricted
     }
@@ -3160,30 +3310,31 @@
     const headerEl = document.querySelector(".cmd-header");
     if (!headerEl) return;
 
-    const safeEdgeUrl = safeHttpUrl(EDGE_EXTENSION_URL);
-    if (!safeEdgeUrl) return;
+    const safeExtUrl = safeHttpUrl(isFirefox ? FIREFOX_EXTENSION_URL : EDGE_EXTENSION_URL);
+    if (!safeExtUrl) return;
 
+    const browserLabel = isFirefox ? "Mozilla Firefox" : "Microsoft Edge";
     const bar = document.createElement("div");
-    bar.id = "edge-desktop-invite";
-    bar.className = `edge-invite-bar${window.innerWidth >= 960 ? "" : " hidden"}`;
+    bar.id = "browser-desktop-invite";
+    bar.className = `edge-invite-bar browser-invite-bar${isFirefox ? " is-firefox" : ""}${window.innerWidth >= 960 ? "" : " hidden"}`;
     bar.setAttribute("role", "region");
-    bar.setAttribute("aria-label", "Convite da extensão DesconDrop para Microsoft Edge");
+    bar.setAttribute("aria-label", `Convite da extensão DesconDrop para ${browserLabel}`);
     bar.innerHTML = `
       <div class="shell edge-invite-inner">
         <div class="edge-invite-pill">
           <span class="edge-invite-badge">
             <i class="pulse-dot" aria-hidden="true"></i>
-            Microsoft Edge detectado
+            ${escapeHtml(browserLabel)} detectado
           </span>
           <span class="edge-invite-text">
             Compare preços automaticamente direto na página da <strong>KaBuM!</strong>, <strong>Gigantec</strong>, <strong>Amazon</strong> e <strong>Shopee</strong>.
           </span>
           <a
             class="edge-invite-cta"
-            href="${escapeHtml(safeEdgeUrl)}"
+            href="${escapeHtml(safeExtUrl)}"
             target="_blank"
             rel="noopener noreferrer"
-            data-track-ext="edge"
+            data-track-ext="${escapeHtml(browserKind)}"
           >
             Instalar extensão grátis ↗
           </a>
@@ -3198,7 +3349,7 @@
       dismissed = true;
       bar.classList.add("hidden");
       try {
-        window.localStorage?.setItem(EDGE_INVITE_DISMISS_KEY, "1");
+        window.localStorage?.setItem(dismissKey, "1");
       } catch (_err) {
         // ignore storage errors
       }
@@ -3214,11 +3365,11 @@
     );
   }
 
-  initEdgeDesktopInvite();
+  initBrowserExtensionInvite();
 
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register(`${assetPrefix}sw.js?v=13`).catch(() => {});
+      navigator.serviceWorker.register(`${assetPrefix}sw.js?v=16`).catch(() => {});
     });
   }
 

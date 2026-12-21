@@ -1,4 +1,4 @@
-const CACHE_NAME = "descondrop-pwa-v17";
+const CACHE_NAME = "descondrop-pwa-v18";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
@@ -9,8 +9,8 @@ const PRECACHE_URLS = [
   "./categorias/ssds-e-memorias.html",
   "./categorias/mangas.html",
   "./categorias/mangas-seinen-e-classicos.html",
-  "./styles.css?v=15",
-  "./app.js?v=15",
+  "./styles.css?v=16",
+  "./app.js?v=16",
   "./manifest.webmanifest",
   "./assets/favicon.png",
   "./assets/icon128.png",
@@ -44,8 +44,12 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
 
   const url = new URL(req.url);
-  // Nunca faz cache de chamadas de API externas, imagens de lojas ou links de afiliado
-  if (url.origin !== self.location.origin) {
+  // Nunca faz cache de chamadas de API, healthcheck, imagens de lojas ou links de afiliado
+  if (
+    url.origin !== self.location.origin ||
+    url.pathname.startsWith("/api/") ||
+    url.pathname === "/health"
+  ) {
     return;
   }
 
