@@ -2,6 +2,7 @@
   const DEFAULT_API_ENDPOINTS = ["https://api.descondrop.com"];
   const AMAZON_TAG = "descondrop-20";
   const GOOGLE_ADS_OUTBOUND_SEND_TO = "AW-18641721657/dCY4CN2w8s4dELmyiLlF";
+  const GOOGLE_ADS_RETENTION_SEND_TO = "AW-18641721657/08b0CKSxv9EdELmyiLlF";
   const EDGE_EXTENSION_URL =
     "https://microsoftedge.microsoft.com/addons/detail/ejifabgcjnmlibonbahcldfiohmpihen";
   const FIREFOX_EXTENSION_URL =
@@ -95,6 +96,8 @@
 
   const bodyDataset = document.body?.dataset || {};
   const assetPrefix = bodyDataset.assetPrefix || "";
+  const initialCouponStore = String(bodyDataset.couponStore || "").trim();
+  const skipBootFeed = bodyDataset.noBootFeed === "1";
   const baseCategory = VALID_CATEGORIES.has(bodyDataset.initialCat)
     ? bodyDataset.initialCat
     : "all";
@@ -1340,7 +1343,10 @@
         storesCount >= 2
           ? `<span class="stores-pill stores-pill-multi">🏆 ${storesCount} lojas</span>`
           : "";
-      storeEl.innerHTML = `${officialBadge}${multiBadge}<span class="feat-store-text">${escapeHtml(item.store)}${ratingTxt}</span>`;
+      const low30dBadge = item.is_lowest_30d
+        ? `<span class="lowest-30d-pill" title="Menor preço registrado nos últimos 30 dias">📉 Menor 30d</span>`
+        : "";
+      storeEl.innerHTML = `${officialBadge}${multiBadge}${low30dBadge}<span class="feat-store-text">${escapeHtml(item.store)}${ratingTxt}</span>`;
     }
     if (pillEl) {
       pillEl.textContent = item.savings_percent > 0 ? `-${item.savings_percent}% DROP` : "OFERTA DESTAQUE";
@@ -1469,6 +1475,13 @@
       ? `<span class="pix-price-tag" title="Valor à vista no Pix informado pela loja oficial">Preço no Pix</span>`
       : "";
 
+    const low30dTitle = d.avg_price_30d
+      ? `Menor preço registrado nos últimos 30 dias (${Number(d.price_samples_30d || 3)} verificações · média ${formatBRL(d.avg_price_30d)})`
+      : "Menor preço registrado nos últimos 30 dias no radar DesconDrop";
+    const lowest30dHtml = d.is_lowest_30d
+      ? `<div class="lowest-30d-row"><span class="lowest-30d-pill" title="${escapeHtml(low30dTitle)}">📉 Menor preço 30d</span></div>`
+      : "";
+
     const hasOld = d.reference_price && d.reference_price > d.best_price;
     const savedVal = hasOld ? Math.round(d.reference_price - d.best_price) : 0;
     const oldRowHtml = hasOld
@@ -1546,6 +1559,7 @@
           <div class="deal-footer">
             <div class="price-block">
               <div>
+                ${lowest30dHtml}
                 ${oldRowHtml}
                 <div class="price-now-row">
                   <div class="deal-now">${formatBRL(d.best_price)}</div>
@@ -1673,7 +1687,37 @@
     }
   }
 
+  function buildInlineRetentionBannerHtml(context = "search") {
+    const safeEdge = safeHttpUrl(EDGE_EXTENSION_URL, "#extensao");
+    const safeFx = safeHttpUrl(FIREFOX_EXTENSION_URL, "#extensao");
+    const heading =
+      context === "coupons"
+        ? "Ative cupons e comparador automático direto na loja"
+        : context === "empty"
+        ? "Não encontrou agora? Deixe o radar avisar você automaticamente"
+        : "Não achou o preço ideal ainda? Ative o radar automático";
+    const sub =
+      context === "coupons"
+        ? "A Extensão DesconDrop (Edge &amp; Firefox) avisa na hora se há cupom ou preço menor enquanto você navega na KaBuM!, Gigantec, Amazon e Shopee."
+        : "Instale a extensão grátis no Edge ou Firefox pra comparar preços direto na loja, ou entre no @descondrop no Telegram para drops em tempo real.";
+    return `
+      <aside class="inline-retention-card" aria-label="Ative o radar automático DesconDrop">
+        <div class="inline-retention-copy">
+          <span class="inline-retention-kicker">⚡ 100% Grátis · Sem cadastro</span>
+          <h3>${heading}</h3>
+          <p>${sub}</p>
+        </div>
+        <div class="inline-retention-actions">
+          <a class="btn-ret-pill is-edge" href="${escapeHtml(safeEdge)}" target="_blank" rel="noopener noreferrer" data-track-ext="edge">Edge Grátis ↗</a>
+          <a class="btn-ret-pill is-firefox" href="${escapeHtml(safeFx)}" target="_blank" rel="noopener noreferrer" data-track-ext="firefox">Firefox Grátis ↗</a>
+          <a class="btn-ret-pill is-tg" href="https://t.me/descondrop" target="_blank" rel="noopener noreferrer" data-track-tg="inline">✈ Telegram ↗</a>
+        </div>
+      </aside>
+    `;
+  }
+
   async function fetchCoupons() {
+    if (!resultsEl) return;
     const seq = ++requestSeq;
     activeAbortController?.abort();
     activeAbortController = new AbortController();
@@ -1681,19 +1725,32 @@
     syncAllControlStates();
     syncUrlState();
     showSkeletons(6);
-    if (subtitleEl) subtitleEl.textContent = "Buscando cupons verificados ativos...";
+    if (subtitleEl) {
+      subtitleEl.textContent = initialCouponStore
+        ? `Buscando cupons verificados ativos (${initialCouponStore.toUpperCase()})...`
+        : "Buscando cupons verificados ativos...";
+    }
 
     try {
-      const data = await apiFetchJson("/api/coupons", activeAbortController.signal);
+      const qs = new URLSearchParams();
+      if (initialCouponStore) qs.set("store", initialCouponStore);
+      const endpoint = qs.toString() ? `/api/coupons?${qs.toString()}` : "/api/coupons";
+      const data = await apiFetchJson(endpoint, activeAbortController.signal);
       if (seq !== requestSeq) return;
       const list = Array.isArray(data.coupons) ? data.coupons : [];
       if (!list.length) {
         if (subtitleEl) subtitleEl.textContent = "Nenhum cupom ativo no momento.";
-        resultsEl.innerHTML = `<div class="empty-state"><p>Nenhum cupom ativo agora.</p></div>`;
+        resultsEl.innerHTML = `<div class="empty-state"><p>Nenhum cupom ativo agora.</p></div>${buildInlineRetentionBannerHtml("coupons")}`;
         return;
       }
-      if (subtitleEl) subtitleEl.textContent = `${list.length} cupons verificados ativos (clique pra copiar e abrir a loja)`;
-      resultsEl.innerHTML = list.map((c, i) => buildCouponCardHtml(c, i)).join("");
+      if (subtitleEl) {
+        subtitleEl.textContent = initialCouponStore
+          ? `${list.length} cupons verificados ativos (clique pra copiar e abrir a loja)`
+          : `${list.length} cupons verificados ativos em lojas oficiais (clique pra copiar e abrir)`;
+      }
+      resultsEl.innerHTML =
+        list.map((c, i) => buildCouponCardHtml(c, i)).join("") +
+        buildInlineRetentionBannerHtml("coupons");
     } catch (err) {
       if (err && err.name === "AbortError") return;
       if (subtitleEl) subtitleEl.textContent = "Erro ao carregar cupons.";
@@ -1898,6 +1955,7 @@
               <button type="button" class="btn btn-ghost btn-sm" data-empty-reset="1">Limpar filtros</button>
             </div>
           </div>
+          ${buildInlineRetentionBannerHtml("empty")}
         `;
         loadMoreWrap?.classList.add("hidden");
         return;
@@ -1951,7 +2009,11 @@
       }
 
       const startIdx = append ? state.offset : 0;
-      const html = items.map((item, i) => buildCardHtml(item, append ? i : startIdx + i)).join("");
+      const cardParts = items.map((item, i) => buildCardHtml(item, append ? i : startIdx + i));
+      if (!append && state.query && cardParts.length >= 6) {
+        cardParts.splice(6, 0, buildInlineRetentionBannerHtml("search"));
+      }
+      const html = cardParts.join("");
       if (!append) resultsEl.innerHTML = html;
       else resultsEl.insertAdjacentHTML("beforeend", html);
 
@@ -1993,6 +2055,12 @@
   function runSearch(q, { scroll = false } = {}) {
     const clean = String(q || "").trim();
     closeAllAutocomplete();
+    if (!resultsEl) {
+      if (clean) {
+        window.location.href = `${assetPrefix}index.html?q=${encodeURIComponent(clean)}#comparador`;
+      }
+      return;
+    }
     state.query = clean;
     setSearchValue(clean);
     if (state.category === "coupons" && clean) state.category = "all";
@@ -3058,6 +3126,27 @@
     }
   }
 
+  let lastRetentionAt = 0;
+  function trackRetentionConversion(kind = "extension") {
+    const now = Date.now();
+    if (now - lastRetentionAt < 400) return;
+    lastRetentionAt = now;
+    if (typeof window.gtag === "function") {
+      try {
+        window.gtag("event", "conversion", {
+          send_to: GOOGLE_ADS_RETENTION_SEND_TO,
+          value: 5.0,
+          currency: "BRL",
+          event_category: "retention",
+          event_label: String(kind || "extension"),
+          transport_type: "beacon",
+        });
+      } catch (_err) {
+        // ignore tracking errors
+      }
+    }
+  }
+
   // Delegated clicks inside results (Copy coupon, Share deal, Outbound conversion, Empty reset)
   resultsEl?.addEventListener("click", (e) => {
     const resetEmpty = e.target.closest("[data-empty-reset]");
@@ -3071,7 +3160,7 @@
       e.stopPropagation();
       const meta = extractTrackMeta(mini);
       sendTrackEvent("coupon_copy", { ...meta, coupon_code: mini.dataset.copy });
-      copyText(mini.dataset.copy, `✓ Cupom ${mini.dataset.copy} copiado!`, mini);
+      copyText(mini.dataset.copy, `✓ Cupom ${mini.dataset.copy} copiado! Dica: use nossa extensão grátis pra alertas na loja.`, mini);
       return;
     }
     const couponPill = e.target.closest(".deal-coupon[data-coupon-code]");
@@ -3082,14 +3171,14 @@
       const btn = couponPill.querySelector(".btn-copy-mini");
       const meta = extractTrackMeta(couponPill);
       sendTrackEvent("coupon_copy", { ...meta, coupon_code: code });
-      copyText(code, `✓ Cupom ${code} copiado!`, btn);
+      copyText(code, `✓ Cupom ${code} copiado! Dica: a extensão testa e avisa preços menores direto na loja.`, btn);
       return;
     }
     const go = e.target.closest(".btn-copy-go");
     if (go) {
       const meta = extractTrackMeta(go);
       sendTrackEvent("coupon_copy", { ...meta, coupon_code: go.dataset.copy });
-      copyText(go.dataset.copy, `✓ Cupom ${go.dataset.copy} copiado!`, go);
+      copyText(go.dataset.copy, `✓ Cupom ${go.dataset.copy} copiado! Abrindo loja oficial...`, go);
       const safeGoUrl = safeHttpUrl(go.dataset.url);
       if (safeGoUrl) {
         trackOutboundConversion(meta);
@@ -3111,6 +3200,9 @@
     }
     const outLink = e.target.closest('a[target="_blank"]');
     if (outLink) {
+      if (outLink.matches("[data-track-ext]") || /t\.me\/descondrop/i.test(outLink.getAttribute("href") || "")) {
+        return;
+      }
       trackOutboundConversion(extractTrackMeta(outLink));
     }
   });
@@ -3137,20 +3229,29 @@
 
   document.addEventListener("click", (e) => {
     const extBtn = e.target.closest?.("[data-track-ext]");
-    if (!extBtn) return;
-    const extKind = String(extBtn.dataset.trackExt || "").trim().toLowerCase();
-    if (extKind === "firefox") {
-      sendTrackEvent("outbound_click", {
-        store: "Mozilla Firefox Add-ons",
-        provider: "extension_firefox",
-        title: "Extensão DesconDrop - Mozilla Firefox",
-      });
-    } else if (extKind === "edge") {
-      sendTrackEvent("outbound_click", {
-        store: "Microsoft Edge Add-ons",
-        provider: "extension_edge",
-        title: "Extensão DesconDrop - Microsoft Edge",
-      });
+    if (extBtn) {
+      const extKind = String(extBtn.dataset.trackExt || "").trim().toLowerCase();
+      if (extKind === "firefox") {
+        sendTrackEvent("outbound_click", {
+          store: "Mozilla Firefox Add-ons",
+          provider: "extension_firefox",
+          title: "Extensão DesconDrop - Mozilla Firefox",
+        });
+        trackRetentionConversion("extension_firefox");
+      } else if (extKind === "edge") {
+        sendTrackEvent("outbound_click", {
+          store: "Microsoft Edge Add-ons",
+          provider: "extension_edge",
+          title: "Extensão DesconDrop - Microsoft Edge",
+        });
+        trackRetentionConversion("extension_edge");
+      }
+      return;
+    }
+
+    const tgLink = e.target.closest?.('a[href*="t.me/descondrop"]');
+    if (tgLink) {
+      trackRetentionConversion("telegram");
     }
   });
 
@@ -3369,12 +3470,14 @@
 
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register(`${assetPrefix}sw.js?v=16`).catch(() => {});
+      navigator.serviceWorker.register(`${assetPrefix}sw.js?v=17`).catch(() => {});
     });
   }
 
   // Boot
   sendTrackEvent("pageview");
   checkHealth();
-  fetchItems({ append: false });
+  if (!skipBootFeed && resultsEl) {
+    fetchItems({ append: false });
+  }
 })();

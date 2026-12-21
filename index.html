@@ -38,7 +38,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700;800&family=Space+Grotesk:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=16" />
+  <link rel="stylesheet" href="styles.css?v=17" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -67,6 +67,22 @@
           "https://microsoftedge.microsoft.com/addons/detail/ejifabgcjnmlibonbahcldfiohmpihen",
           "https://addons.mozilla.org/pt-BR/firefox/addon/descondrop/"
         ]
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://descondrop.com/extensao.html#extension",
+        "name": "DesconDrop — Comparador de Preços & Cupons (Edge e Firefox)",
+        "applicationCategory": "BrowserApplication",
+        "operatingSystem": "Windows, macOS, Linux",
+        "url": "https://descondrop.com/extensao.html",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "BRL"
+        },
+        "publisher": {
+          "@id": "https://descondrop.com/#organization"
+        }
       },
       {
         "@type": "FAQPage",
@@ -123,7 +139,7 @@
           <circle cx="11" cy="11" r="8"></circle>
           <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
         </svg>
-        <input id="header-search-input" type="search" placeholder="Buscar GPU, SSD NVMe, teclado, One Piece, Berserk..." autocomplete="off" enterkeyhint="search" />
+        <input id="header-search-input" type="search" placeholder="Buscar RTX 5060, Ryzen, One Piece, Fire Stick, Kindle..." autocomplete="off" enterkeyhint="search" />
         <button type="button" id="header-search-clear" class="cmd-clear hidden" aria-label="Limpar busca">×</button>
         <span class="cmd-kbd" aria-hidden="true">/</span>
         <div id="header-search-listbox" class="search-suggest hidden" role="listbox" aria-label="Sugestões de busca"></div>
@@ -132,8 +148,8 @@
       <nav class="cmd-links" aria-label="Navegação principal">
         <a href="categorias/pc-gamer.html">PC Gamer</a>
         <a href="categorias/mangas.html">Mangás</a>
-        <a href="#comparador" data-open-coupons="true">Cupons</a>
-        <a href="#extensao">Extensão</a>
+        <a href="cupons.html">Cupons</a>
+        <a href="extensao.html">Extensão</a>
         <a href="privacidade.html">Privacidade</a>
       </nav>
 
@@ -465,11 +481,19 @@
           </a>
           <a class="hub-card" href="categorias/placas-de-video.html">
             <h3><span>🎮 Placas de Vídeo RTX &amp; RX</span><span>↗</span></h3>
-            <p>Compare RTX 4060, RTX 5060, RX 6600 e RX 7600 no Brasil e estoque nacional.</p>
+            <p>Compare RTX 5060, RTX 5070, RTX 4060, RX 9060 XT e RX 7600 no Brasil.</p>
+          </a>
+          <a class="hub-card" href="categorias/processadores.html">
+            <h3><span>⚡ Processadores Ryzen &amp; Intel</span><span>↗</span></h3>
+            <p>Ryzen 5 5600, 7600, Ryzen 7 5700X3D, 7800X3D, 9800X3D e Intel Core na KaBuM! e Gigantec.</p>
+          </a>
+          <a class="hub-card" href="categorias/monitores-gamer.html">
+            <h3><span>🖥️ Monitores Gamer 144Hz–240Hz+</span><span>↗</span></h3>
+            <p>Painéis IPS 180Hz, QHD 1440p, Ultrawide e OLED com filtro Brasil sem taxa.</p>
           </a>
           <a class="hub-card" href="categorias/perifericos-gamer.html">
-            <h3><span>⌨️ Periféricos &amp; Monitores</span><span>↗</span></h3>
-            <p>Teclados mecânicos ABNT2, mouses leves, headsets 7.1 e monitores 144Hz+.</p>
+            <h3><span>⌨️ Periféricos Gamer</span><span>↗</span></h3>
+            <p>Teclados mecânicos ABNT2, mouses leves sem fio e headsets 7.1 verificados.</p>
           </a>
           <a class="hub-card" href="categorias/ssds-e-memorias.html">
             <h3><span>💾 SSDs NVMe &amp; Memória RAM</span><span>↗</span></h3>
@@ -482,6 +506,14 @@
           <a class="hub-card" href="categorias/mangas-seinen-e-classicos.html">
             <h3><span>🗡️ Seinen, Luxo &amp; Clássicos</span><span>↗</span></h3>
             <p>Berserk Edição de Luxo, Vagabond, Death Note Black Edition e boxes colecionáveis.</p>
+          </a>
+          <a class="hub-card" href="cupons/kabum.html">
+            <h3><span>🎟️ Cupom KaBuM! Verificado Hoje</span><span>↗</span></h3>
+            <p>Códigos oficiais ativos para placas de vídeo, periféricos, monitores e marcas parceiras.</p>
+          </a>
+          <a class="hub-card" href="extensao.html">
+            <h3><span>🧩 Extensão Edge &amp; Firefox</span><span>↗</span></h3>
+            <p>Compare preços automaticamente dentro da KaBuM!, Gigantec, Amazon, Shopee e AliExpress.</p>
           </a>
         </div>
       </div>
@@ -540,8 +572,11 @@
       <div class="footer-links">
         <a href="categorias/pc-gamer.html">PC Gamer</a>
         <a href="categorias/placas-de-video.html">Placas de Vídeo</a>
+        <a href="categorias/processadores.html">Processadores</a>
+        <a href="categorias/monitores-gamer.html">Monitores</a>
         <a href="categorias/mangas.html">Mangás</a>
-        <a href="#extensao">Extensão (Edge &amp; Firefox)</a>
+        <a href="cupons/kabum.html">Cupom KaBuM!</a>
+        <a href="extensao.html">Extensão (Edge &amp; Firefox)</a>
         <a href="https://t.me/descondrop" target="_blank" rel="noopener noreferrer">Telegram (@descondrop)</a>
         <a href="privacidade.html">Privacidade</a>
         <a href="mailto:contato.descondrop@gmail.com">Contato</a>
@@ -576,6 +611,6 @@
   <button type="button" id="scroll-top-btn" class="scroll-top-btn hidden" aria-label="Voltar ao topo">↑</button>
   <div id="dd-toast" class="dd-toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=16" defer></script>
+  <script src="app.js?v=17" defer></script>
 </body>
 </html>
