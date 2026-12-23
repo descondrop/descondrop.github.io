@@ -38,7 +38,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700;800&family=Space+Grotesk:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=17" />
+  <link rel="stylesheet" href="styles.css?v=18" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -223,25 +223,38 @@
           </div>
 
           <div class="bento-side">
-            <a class="bento-featured" id="hero-highlight" href="#comparador">
+            <div class="bento-featured" id="hero-highlight-card">
               <div class="feat-head">
-                <span class="feat-kicker">🔥 Drop em destaque agora</span>
-                <span class="feat-drop-pill" id="hero-highlight-pill">AO VIVO</span>
-              </div>
-              <div class="feat-body">
-                <div class="feat-thumb is-fallback">
-                  <img src="assets/icon128.png" alt="Oferta em destaque" id="hero-highlight-img" referrerpolicy="no-referrer" />
-                </div>
-                <div class="feat-info">
-                  <div class="feat-title" id="hero-highlight-title">Carregando maior queda de preço...</div>
-                  <div class="feat-prices">
-                    <span class="feat-now" id="hero-highlight-now">---</span>
-                    <span class="feat-old hidden" id="hero-highlight-old"></span>
+                <span class="feat-kicker">🔥 Drop em destaque</span>
+                <div class="feat-head-right">
+                  <span class="feat-drop-pill" id="hero-highlight-pill">AO VIVO</span>
+                  <div class="feat-nav hidden" id="hero-nav" aria-label="Alternar ofertas em destaque">
+                    <button type="button" class="feat-nav-btn" id="hero-prev" aria-label="Destaque anterior">‹</button>
+                    <span class="feat-counter" id="hero-counter">1/1</span>
+                    <button type="button" class="feat-nav-btn" id="hero-next" aria-label="Próximo destaque">›</button>
                   </div>
-                  <div class="feat-store" id="hero-highlight-store">Consultando ofertas oficiais verificadas</div>
                 </div>
               </div>
-            </a>
+              <a class="feat-link" id="hero-highlight" href="#comparador">
+                <div class="feat-body">
+                  <div class="feat-thumb is-fallback">
+                    <img src="assets/icon128.png" alt="Oferta em destaque" id="hero-highlight-img" referrerpolicy="no-referrer" />
+                  </div>
+                  <div class="feat-info">
+                    <div class="feat-niche-row">
+                      <span class="feat-niche-badge hidden" id="hero-niche-badge"></span>
+                    </div>
+                    <div class="feat-title" id="hero-highlight-title">Carregando maior queda de preço...</div>
+                    <div class="feat-prices">
+                      <span class="feat-now" id="hero-highlight-now">---</span>
+                      <span class="feat-old hidden" id="hero-highlight-old"></span>
+                    </div>
+                    <div class="feat-store" id="hero-highlight-store">Consultando ofertas oficiais verificadas</div>
+                  </div>
+                </div>
+              </a>
+              <div class="feat-dots hidden" id="hero-dots" role="tablist" aria-label="Destaques rotativos"></div>
+            </div>
 
             <div class="bento-portals">
               <a class="portal-tile portal-pc" href="categorias/pc-gamer.html">
@@ -362,6 +375,24 @@
       </div>
     </section>
 
+    <!-- Hot Verified Coupons Strip (High-Conversion 1-Click Copy + Go) -->
+    <section id="home-coupons-strip" class="coupons-strip-section hidden" aria-label="Cupons verificados hoje">
+      <div class="shell">
+        <div class="coupons-strip">
+          <div class="coupons-strip-head">
+            <div class="coupons-strip-title">
+              <span class="coupons-strip-badge">🎟️ Cupons verificados hoje</span>
+              <span class="coupons-strip-sub">Copie e ative direto na loja oficial</span>
+            </div>
+            <div class="coupons-strip-links">
+              <a href="cupons/kabum.html" class="coupons-strip-more" id="home-coupons-all-link">Ver todos os cupons →</a>
+            </div>
+          </div>
+          <div class="coupons-rail" id="home-coupons-rail"></div>
+        </div>
+      </div>
+    </section>
+
     <!-- 2-Column Marketplace Workspace -->
     <section id="comparador" class="radar-section">
       <div class="shell">
@@ -431,14 +462,15 @@
             <!-- Quick Popular Searches Rail -->
             <div class="quick-chips" id="quick-chips" aria-label="Buscas populares">
               <button type="button" class="chip" data-query="placa de video">🎮 Placa de Vídeo</button>
+              <button type="button" class="chip" data-query="RTX 5060">🔥 RTX 5060</button>
+              <button type="button" class="chip" data-query="memoria ram">🧠 Memória RAM</button>
+              <button type="button" class="chip" data-query="ryzen">⚡ Ryzen</button>
+              <button type="button" class="chip" data-query="ssd nvme">💾 SSD NVMe</button>
               <button type="button" class="chip" data-query="monitor gamer">🖥️ Monitor Gamer</button>
               <button type="button" class="chip" data-query="teclado mecanico">⌨️ Teclado Mecânico</button>
-              <button type="button" class="chip" data-query="ssd nvme">💾 SSD NVMe</button>
               <button type="button" class="chip" data-query="mouse gamer">🖱️ Mouse Gamer</button>
-              <button type="button" class="chip" data-query="water cooler">❄️ Water Cooler</button>
               <button type="button" class="chip" data-query="one piece">🏴‍☠️ One Piece</button>
               <button type="button" class="chip" data-query="berserk">🗡️ Berserk</button>
-              <button type="button" class="chip" data-query="demon slayer">🔥 Demon Slayer</button>
             </div>
 
             <!-- Active Filters Chips Bar -->
@@ -611,6 +643,6 @@
   <button type="button" id="scroll-top-btn" class="scroll-top-btn hidden" aria-label="Voltar ao topo">↑</button>
   <div id="dd-toast" class="dd-toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=17" defer></script>
+  <script src="app.js?v=18" defer></script>
 </body>
 </html>

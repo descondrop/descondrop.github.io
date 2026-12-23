@@ -155,7 +155,15 @@
     availableStores: [],
     tickerPopulated: false,
     heroPopulated: false,
+    activeCouponsCount: 0,
+    verifiedCatalogTotal: 0,
   };
+
+  let heroSlides = [];
+  let heroSlideIdx = 0;
+  let heroAutoTimer = null;
+  let heroPaused = false;
+  let heroControlsBound = false;
 
   const TRUSTED_OFFICIAL_STORES = [
     "pichau", "kabum", "gigantec", "terabyte", "terabyteshop", "amazon", "mundos infinitos",
@@ -168,6 +176,20 @@
     "nvidia", "epomaker", "akko", "keychron", "attack shark", "mchose",
     "comix", "martins fontes", "loja oficial", "shopee oficial",
   ];
+
+  const HERO_ENTERPRISE_RE = /\b(enterprise|dc600|datacenter|data center|para servidor|servidor de ia|servidor gpu|rackmount)\b/i;
+
+  const HERO_NICHE_LABELS = {
+    gpu: "🎮 Placa de Vídeo",
+    cpu: "⚡ Processador",
+    monitor: "🖥️ Monitor Gamer",
+    storage: "💾 SSD & Memória",
+    peripherals: "⌨️ Periférico",
+    hardware_other: "🔧 Hardware",
+    seinen: "📚 Mangá Seinen",
+    shonen: "📚 Mangá Shonen",
+    manga_editions: "📚 Mangá",
+  };
 
   const HERO_FILLER_RE = /\b(semi[\s-]?mecanico|membrana|adaptador|cabo|conector|extensor|hub usb|pasta termica|suporte|mousepad|mouse pad|adesivo|pelicula|capa|case|keycap|tecla avulsa|chaveiro|caneca|funko|pelucia|camiseta|almofada|poster|quadro|kit teclado e mouse|cooler fan|ventoinha|fan \d+mm|knup|exbom|multilaser|bright|hoopson|lehmox|hayom|tomate|k-mex)\b/i;
 
@@ -634,8 +656,22 @@
   function renderStoreList(filterTerm = "") {
     if (!storeMenuList) return;
     const norm = normalizeText(filterTerm);
-    const items = state.availableStores.filter((st) => !norm || normalizeText(st.name).includes(norm));
     const selectedNorm = normalizeText(state.store);
+    let items = state.availableStores.filter((st) => !norm || normalizeText(st.name).includes(norm));
+    let hiddenNoiseCount = 0;
+
+    if (!norm && items.length > 20) {
+      const curated = items.filter(
+        (st) =>
+          st.is_official ||
+          (typeof st.count === "number" && st.count >= 3) ||
+          Boolean(selectedNorm && normalizeText(st.name) === selectedNorm)
+      );
+      if (curated.length >= 4) {
+        hiddenNoiseCount = items.length - curated.length;
+        items = curated;
+      }
+    }
 
     const rows = [
       `<button type="button" class="dd-option${!state.store ? " selected" : ""}" data-store="" role="option" aria-selected="${!state.store}">
@@ -664,6 +700,11 @@
             </span>
           </button>`);
       });
+      if (hiddenNoiseCount > 0) {
+        rows.push(
+          `<div class="dd-menu-empty">Digite acima para buscar mais ${hiddenNoiseCount} lojas menores</div>`
+        );
+      }
     } else {
       const emptyMsg = norm
         ? `Nenhuma loja para "${escapeHtml(filterTerm)}"`
@@ -1049,12 +1090,14 @@
     const official = isOfficialStoreItem(item);
     const normTitle = normalizeText(item.title);
     const isFiller = HERO_FILLER_RE.test(normTitle);
+    const isEnterprise = HERO_ENTERPRISE_RE.test(normTitle);
     const isHeavy = HERO_HEAVYWEIGHT_RE.test(normTitle);
     const hasImg = Boolean(resolveCardImageUrl(item));
     const niche = String(item.niche || "");
     const isManga = item.category === "manga";
 
     let score = Math.min(pct, 55) * 1.15;
+    if (isEnterprise) score -= 120;
 
     // Incorporate backend hero_score signal if provided
     if (typeof item.hero_score === "number" && Number.isFinite(item.hero_score)) {
@@ -1318,11 +1361,17 @@
     const imgEl = document.getElementById("hero-highlight-img");
     const thumbWrap = imgEl?.closest(".feat-thumb");
     const titleEl = document.getElementById("hero-highlight-title");
+    const nicheEl = document.getElementById("hero-niche-badge");
     const nowEl = document.getElementById("hero-highlight-now");
     const oldEl = document.getElementById("hero-highlight-old");
     const storeEl = document.getElementById("hero-highlight-store");
     const pillEl = document.getElementById("hero-highlight-pill");
 
+    if (nicheEl) {
+      const nLabel = HERO_NICHE_LABELS[String(item.niche || "")] || (item.category === "manga" ? "📚 Mangá" : "🔥 PC Gamer");
+      nicheEl.textContent = nLabel;
+      nicheEl.classList.remove("hidden");
+    }
     if (titleEl) titleEl.textContent = item.title;
     if (nowEl) nowEl.textContent = formatBRL(item.best_price);
     if (oldEl) {
@@ -1390,6 +1439,142 @@
     cardEl.dataset.trackTitle = String(item.title || "");
     cardEl.dataset.trackPrice = String(Number(item.best_price || 0));
     state.heroPopulated = true;
+  }
+
+  function renderHeroCarouselFrame(index) {
+    if (!heroSlides.length) return;
+    heroSlideIdx = ((index % heroSlides.length) + heroSlides.length) % heroSlides.length;
+    const current = heroSlides[heroSlideIdx];
+    const fallbacks = heroSlides.filter((_, idx) => idx !== heroSlideIdx);
+    updateHeroHighlight(current, fallbacks);
+
+    const counterNode = document.getElementById("hero-counter");
+    if (counterNode) counterNode.textContent = `${heroSlideIdx + 1}/${heroSlides.length}`;
+
+    const dotsWrap = document.getElementById("hero-dots");
+    if (dotsWrap) {
+      dotsWrap.querySelectorAll(".feat-dot").forEach((dot, idx) => {
+        const active = idx === heroSlideIdx;
+        dot.classList.toggle("active", active);
+        dot.setAttribute("aria-selected", active ? "true" : "false");
+      });
+    }
+  }
+
+  function startHeroAutoRotate() {
+    if (heroAutoTimer) {
+      clearInterval(heroAutoTimer);
+      heroAutoTimer = null;
+    }
+    if (heroSlides.length <= 1 || prefersReducedMotion()) return;
+    heroAutoTimer = setInterval(() => {
+      if (!heroPaused && !document.hidden) {
+        renderHeroCarouselFrame(heroSlideIdx + 1);
+      }
+    }, 8000);
+  }
+
+  function bindHeroCarouselControls() {
+    if (heroControlsBound) return;
+    heroControlsBound = true;
+    const cardWrap = document.getElementById("hero-highlight-card");
+    const prevBtn = document.getElementById("hero-prev");
+    const nextBtn = document.getElementById("hero-next");
+    const dotsWrap = document.getElementById("hero-dots");
+
+    prevBtn?.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      renderHeroCarouselFrame(heroSlideIdx - 1);
+      startHeroAutoRotate();
+    });
+    nextBtn?.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      renderHeroCarouselFrame(heroSlideIdx + 1);
+      startHeroAutoRotate();
+    });
+    dotsWrap?.addEventListener("click", (e) => {
+      const dot = e.target.closest(".feat-dot");
+      if (!dot) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const idx = Number(dot.dataset.heroIdx || 0);
+      renderHeroCarouselFrame(idx);
+      startHeroAutoRotate();
+    });
+    cardWrap?.addEventListener("mouseenter", () => {
+      heroPaused = true;
+    });
+    cardWrap?.addEventListener("mouseleave", () => {
+      heroPaused = false;
+    });
+    cardWrap?.addEventListener("focusin", () => {
+      heroPaused = true;
+    });
+    cardWrap?.addEventListener("focusout", () => {
+      heroPaused = false;
+    });
+  }
+
+  function initHeroCarousel(apiFeaturedDeals, items, featuredDeal) {
+    const rawPool = [];
+    const seen = new Set();
+    const pushUnique = (item) => {
+      if (!item || typeof item !== "object") return;
+      if (!resolveCardImageUrl(item)) return;
+      if (HERO_ENTERPRISE_RE.test(normalizeText(item.title))) return;
+      const key = item.canonical_key || `${item.title}|${item.store}|${item.best_price}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      rawPool.push(item);
+    };
+
+    if (Array.isArray(apiFeaturedDeals) && apiFeaturedDeals.length) {
+      apiFeaturedDeals.forEach(pushUnique);
+    }
+    if (rawPool.length < 3) {
+      const ranked = rankHeroCandidates(items, featuredDeal);
+      const seenNiches = new Set(rawPool.map((c) => (c.category === "manga" ? "manga" : String(c.niche || ""))));
+      ranked.forEach((c) => {
+        if (rawPool.length >= 6) return;
+        const nKey = c.category === "manga" ? "manga" : String(c.niche || "");
+        if (!seenNiches.has(nKey)) {
+          seenNiches.add(nKey);
+          pushUnique(c);
+        }
+      });
+      ranked.forEach((c) => {
+        if (rawPool.length < 5) pushUnique(c);
+      });
+    }
+
+    if (!rawPool.length) {
+      const fallback = rankHeroCandidates(items, featuredDeal);
+      if (fallback.length) updateHeroHighlight(fallback[0], fallback.slice(1, 5));
+      return;
+    }
+
+    heroSlides = rawPool.slice(0, 6);
+    const navWrap = document.getElementById("hero-nav");
+    const dotsWrap = document.getElementById("hero-dots");
+    const hasMulti = heroSlides.length > 1;
+    navWrap?.classList.toggle("hidden", !hasMulti);
+    if (dotsWrap) {
+      dotsWrap.classList.toggle("hidden", !hasMulti);
+      dotsWrap.innerHTML = hasMulti
+        ? heroSlides
+            .map(
+              (slide, idx) =>
+                `<button type="button" class="feat-dot${idx === 0 ? " active" : ""}" data-hero-idx="${idx}" role="tab" aria-selected="${idx === 0 ? "true" : "false"}" aria-label="Ver destaque ${idx + 1}: ${escapeHtml(String(slide.title || "").slice(0, 42))}"></button>`
+            )
+            .join("")
+        : "";
+    }
+
+    bindHeroCarouselControls();
+    renderHeroCarouselFrame(0);
+    startHeroAutoRotate();
   }
 
   // Build AAA Vertical Showcase Product Card
@@ -1662,28 +1847,136 @@
     loadMoreWrap.classList.remove("hidden");
   }
 
+  function syncVerifiedCounters(catalogCount, couponsCount = state.activeCouponsCount) {
+    const cleanOffers = Number(catalogCount || 0);
+    const cleanCoupons = Number(couponsCount || 0);
+    if (cleanOffers > 0) state.verifiedCatalogTotal = cleanOffers;
+    if (cleanCoupons >= 0) state.activeCouponsCount = cleanCoupons;
+
+    const displayOffers = state.verifiedCatalogTotal;
+    const displayCoupons = state.activeCouponsCount;
+    if (statusTextEl && displayOffers > 0) {
+      statusTextEl.textContent = `${displayOffers.toLocaleString("pt-BR")} drops`;
+    }
+    if (counterEl && displayOffers > 0) {
+      counterEl.textContent =
+        displayCoupons > 0
+          ? `${displayOffers.toLocaleString("pt-BR")} ofertas · ${displayCoupons} cupons`
+          : `${displayOffers.toLocaleString("pt-BR")} ofertas`;
+    }
+  }
+
   // API Requests
   async function checkHealth() {
     try {
       const data = await apiFetchJson("/health");
-      const liveCount = Number(data?.cached_offers?.live || 0);
+      const catalogCount = Number(data?.catalog_deals || data?.cached_offers?.live || 0);
       const couponsCount = Number(data?.active_coupons || 0);
-      if (statusTextEl) {
-        statusTextEl.textContent =
-          liveCount > 0 ? `${liveCount.toLocaleString("pt-BR")} drops` : "Ao vivo";
+      if (statusTextEl && catalogCount <= 0) {
+        statusTextEl.textContent = "Ao vivo";
       }
       statusPillEl?.classList.remove("offline");
       statusPillEl?.classList.add("online");
-      if (counterEl && liveCount > 0) {
-        counterEl.textContent =
-          couponsCount > 0
-            ? `${liveCount.toLocaleString("pt-BR")} ofertas · ${couponsCount} cupons`
-            : `${liveCount.toLocaleString("pt-BR")} ofertas`;
-      }
+      syncVerifiedCounters(catalogCount, couponsCount);
     } catch (_err) {
       if (statusTextEl) statusTextEl.textContent = "Reconectando";
       statusPillEl?.classList.remove("online");
       statusPillEl?.classList.add("offline");
+    }
+  }
+
+  function extractShortCouponBadge(title) {
+    const raw = String(title || "").trim();
+    const mPct = raw.match(/(\d+(?:[.,]\d+)?\s*%\s*OFF)/i);
+    if (mPct) return mPct[1].toUpperCase();
+    const mBrl = raw.match(/(R\$\s*\d+(?:[.,]\d+)?\s*(?:OFF|de desconto)?)/i);
+    if (mBrl) return mBrl[1].replace(/\s+/g, " ").toUpperCase();
+    return "CUPOM ATIVO";
+  }
+
+  async function loadHomeCouponsStrip() {
+    const sectionEl = document.getElementById("home-coupons-strip");
+    const railEl = document.getElementById("home-coupons-rail");
+    const moreLink = document.getElementById("home-coupons-all-link");
+    if (!sectionEl || !railEl) return;
+
+    try {
+      const data = await apiFetchJson("/api/coupons");
+      const list = Array.isArray(data?.coupons) ? data.coupons : [];
+      if (!list.length) return;
+
+      syncVerifiedCounters(state.verifiedCatalogTotal, list.length);
+      if (moreLink) {
+        moreLink.textContent = `Ver todos (${list.length}) →`;
+      }
+
+      // Prioriza cupons amplos de alto impacto (10% OFF, R$ 150 OFF, periféricos/hardware) no topo da home
+      const scored = [...list].sort((a, b) => {
+        const rank = (c) => {
+          const t = normalizeText(c.title);
+          const code = normalizeText(c.code);
+          let s = 0;
+          if (normalizeText(c.store).includes("kabum")) s += 30;
+          if (t.includes("10% off") && !t.includes("selecionad")) s += 40;
+          else if (t.includes("150 off") || t.includes("100 de desconto")) s += 34;
+          else if (t.includes("10% off")) s += 26;
+          else if (t.includes("8%")) s += 20;
+          else if (t.includes("5%")) s += 12;
+          if (code === "energia10" || code === "zafadinho10" || code === "play150") s += 15;
+          if (t.includes("monitor") && t.includes("husky")) s -= 8;
+          return s;
+        };
+        return rank(b) - rank(a);
+      });
+
+      const topCoupons = scored.slice(0, 5);
+      railEl.innerHTML = topCoupons
+        .map((c) => {
+          const badge = extractShortCouponBadge(c.title);
+          const safeUrl = safeHttpUrl(c.affiliate_url, "");
+          const shortDesc = String(c.title || "")
+            .replace(/aproveite a oferta especial por tempo limitado/gi, "")
+            .replace(/usando o cupom\s+[a-z0-9_-]+/gi, "")
+            .replace(/\s{2,}/g, " ")
+            .trim();
+          return `
+            <div class="coupon-pill-card" data-track-store="${escapeHtml(c.store || "")}" data-track-title="${escapeHtml(c.title || "")}">
+              <div class="coupon-pill-meta">
+                <span class="coupon-pill-store">${escapeHtml(c.store)}</span>
+                <span class="coupon-pill-off">${escapeHtml(badge)}</span>
+              </div>
+              <div class="coupon-pill-desc" title="${escapeHtml(c.title)}">${escapeHtml(shortDesc || c.title)}</div>
+              <div class="coupon-pill-foot">
+                <code class="coupon-pill-code">${escapeHtml(c.code)}</code>
+                <button type="button" class="coupon-pill-btn btn-copy-go" data-copy="${escapeHtml(c.code)}" data-url="${escapeHtml(safeUrl)}" data-track-store="${escapeHtml(c.store || "")}" data-track-title="${escapeHtml(c.title || "")}">
+                  Copiar e ir ↗
+                </button>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+
+      if (!railEl.dataset.bound) {
+        railEl.dataset.bound = "1";
+        railEl.addEventListener("click", (e) => {
+          const go = e.target.closest(".btn-copy-go");
+          if (!go) return;
+          e.preventDefault();
+          const meta = extractTrackMeta(go);
+          sendTrackEvent("coupon_copy", { ...meta, coupon_code: go.dataset.copy });
+          copyText(go.dataset.copy, `✓ Cupom ${go.dataset.copy} copiado! Abrindo loja oficial...`, go);
+          const safeGoUrl = safeHttpUrl(go.dataset.url);
+          if (safeGoUrl) {
+            trackOutboundConversion(meta);
+            window.open(safeGoUrl, "_blank", "noopener,noreferrer");
+          }
+        });
+      }
+
+      sectionEl.classList.remove("hidden");
+    } catch (_err) {
+      // Keep hidden silently if coupons endpoint fails
     }
   }
 
@@ -1800,6 +2093,7 @@
       let total = 0;
       let hasMore = false;
       let featuredDeal = null;
+      let featuredDeals = [];
       let respData = null;
 
       if (state.multiStoreOnly) {
@@ -1840,6 +2134,9 @@
             if (seq !== requestSeq) return;
             batchItems = Array.isArray(respData.deals) ? respData.deals : [];
             if (!featuredDeal && respData.featured_deal) featuredDeal = respData.featured_deal;
+            if (!featuredDeals.length && Array.isArray(respData.featured_deals)) {
+              featuredDeals = respData.featured_deals;
+            }
           }
 
           rememberLoadedDeals(batchItems, featuredDeal);
@@ -1895,6 +2192,7 @@
           total = Number(respData.total || items.length);
           hasMore = Boolean(respData.has_more);
           featuredDeal = respData.featured_deal || null;
+          featuredDeals = Array.isArray(respData.featured_deals) ? respData.featured_deals : [];
         }
 
         rememberLoadedDeals(items, featuredDeal);
@@ -1991,19 +2289,24 @@
         }
       }
 
-      if (!append && (items.length || featuredDeal)) {
+      if (!append && (items.length || featuredDeal || featuredDeals.length)) {
         const isDefaultHomeFeed =
           state.category === "all" &&
           state.niche === "all" &&
           state.origin === "all" &&
           state.provider === "all" &&
           !state.store &&
-          !state.query;
+          !state.query &&
+          !state.minPrice &&
+          !state.maxPrice &&
+          !state.minDiscount &&
+          !state.couponOnly &&
+          !state.multiStoreOnly;
+        if (isDefaultHomeFeed && total > 0) {
+          syncVerifiedCounters(total, state.activeCouponsCount);
+        }
         if (isDefaultHomeFeed || !state.heroPopulated) {
-          const heroRanked = rankHeroCandidates(items, featuredDeal);
-          if (heroRanked.length) {
-            updateHeroHighlight(heroRanked[0], heroRanked.slice(1, 6));
-          }
+          initHeroCarousel(featuredDeals, items, featuredDeal);
         }
         populateTicker(items);
       }
@@ -3470,13 +3773,14 @@
 
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register(`${assetPrefix}sw.js?v=17`).catch(() => {});
+      navigator.serviceWorker.register(`${assetPrefix}sw.js?v=18`).catch(() => {});
     });
   }
 
   // Boot
   sendTrackEvent("pageview");
   checkHealth();
+  loadHomeCouponsStrip();
   if (!skipBootFeed && resultsEl) {
     fetchItems({ append: false });
   }
