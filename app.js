@@ -294,6 +294,204 @@
     return String(num);
   }
 
+  const BR_FLAG_SVG_INNER =
+    '<svg viewBox="0 0 28 20" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">' +
+    '<rect width="28" height="20" rx="2.5" fill="#009c3b"/>' +
+    '<polygon points="14,2.2 25.2,10 14,17.8 2.8,10" fill="#ffdf00"/>' +
+    '<circle cx="14" cy="10" r="4.75" fill="#002776"/>' +
+    '<path d="M9.42 8.75Q14.35 7.95 18.72 10.55A4.75 4.75 0 0 1 18.37 11.85Q14.15 9.35 9.25 10.05A4.75 4.75 0 0 1 9.42 8.75Z" fill="#fff"/>' +
+    "</svg>";
+
+  function renderBrFlagSvg(cls = "dd-flag-br") {
+    return `<span class="${cls}" aria-hidden="true">${BR_FLAG_SVG_INNER}</span>`;
+  }
+
+  const STORE_BRANDS = {
+    kabum: {
+      id: "kabum",
+      label: "KaBuM!",
+      accent: "#FF6500",
+      svg:
+        '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">' +
+        '<rect width="24" height="24" rx="5.5" fill="#0060B1"/>' +
+        '<path d="M0 5.5A5.5 5.5 0 0 1 5.5 0H18.5A5.5 5.5 0 0 1 24 5.5V7.5L0 11.5V5.5Z" fill="#0B74CC" fill-opacity="0.45"/>' +
+        '<path d="M6.2 5.2H9.6V18.8H6.2Z" fill="#FFFFFF"/>' +
+        '<path d="M10.2 12L15.4 5.2H19.4L13.7 12L19.6 18.8H15.5L10.2 12Z" fill="#FF6500"/>' +
+        "</svg>",
+    },
+    gigantec: {
+      id: "gigantec",
+      label: "Gigantec",
+      accent: "#38BDF8",
+      svg:
+        '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">' +
+        '<rect width="24" height="24" rx="5.5" fill="#0369A1"/>' +
+        '<path d="M12 0H18.5A5.5 5.5 0 0 1 24 5.5V12L12 0Z" fill="#0284C7"/>' +
+        '<path d="M18.2 7.2L15.9 9.5C15 8.5 13.7 8 12.2 8C9.6 8 7.8 9.8 7.8 12C7.8 14.3 9.6 16 12.2 16C14.1 16 15.4 15.1 15.8 13.7H12.2V11.1H19V13.1C19 16.9 16.2 19 12.1 19C7.8 19 4.7 16 4.7 12C4.7 8 7.8 5 12.2 5C14.7 5 16.8 5.8 18.2 7.2Z" fill="#FFFFFF"/>' +
+        '<rect x="12.2" y="11.1" width="6.8" height="2.6" rx="0.6" fill="#38BDF8"/>' +
+        "</svg>",
+    },
+    shopee: {
+      id: "shopee",
+      label: "Shopee",
+      accent: "#EE4D2D",
+      svg:
+        '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">' +
+        '<rect width="24" height="24" rx="5.5" fill="#EE4D2D"/>' +
+        '<path d="M9 6.6V6.1C9 4.4 10.3 3.2 12 3.2C13.7 3.2 15 4.4 15 6.1V6.6" stroke="#FFFFFF" stroke-width="1.65" stroke-linecap="round"/>' +
+        '<path d="M6 7H18" stroke="#FFFFFF" stroke-width="1.15" stroke-linecap="round" opacity="0.34"/>' +
+        '<path d="M15.4 11.1C14.8 9.9 13.5 9.3 12 9.3C10.1 9.3 8.7 10.3 8.7 11.7C8.7 13.2 10 13.8 12.1 14.2C14.4 14.7 15.8 15.4 15.8 17.2C15.8 18.9 14.2 20.1 11.9 20.1C9.9 20.1 8.5 19.3 7.8 18" stroke="#FFFFFF" stroke-width="2.15" stroke-linecap="round"/>' +
+        "</svg>",
+    },
+    aliexpress: {
+      id: "aliexpress",
+      label: "AliExpress",
+      accent: "#FF4747",
+      svg:
+        '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">' +
+        '<rect width="24" height="24" rx="5.5" fill="#FF4747"/>' +
+        '<path d="M24 6V18.5A5.5 5.5 0 0 1 18.5 24H5.5L24 6Z" fill="#FF6A00" fill-opacity="0.72"/>' +
+        '<path d="M12 4.8L6.7 15.4H9.4L10.4 13.1H13.6L14.6 15.4H17.3L12 4.8ZM11.1 11.1L12 8.7L12.9 11.1H11.1Z" fill="#FFFFFF"/>' +
+        '<path d="M7.2 17.7Q12 21 16.8 17.7" stroke="#FFFFFF" stroke-width="1.95" stroke-linecap="round" opacity="0.95"/>' +
+        "</svg>",
+    },
+    amazon: {
+      id: "amazon",
+      label: "Amazon BR",
+      accent: "#FF9900",
+      svg:
+        '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">' +
+        '<rect width="24" height="24" rx="5.5" fill="#131921"/>' +
+        '<path d="M14.7 14.3C14.4 14 14.3 13.5 14.3 12.8V9.5C14.3 7.5 13 6.3 10.6 6.3C8.9 6.3 7.6 7 7.1 8.3L9.2 8.8C9.5 8.1 10 7.8 10.7 7.8C11.6 7.8 12.1 8.2 12.1 9.1V9.6C10.1 9.7 7 10.1 7 12.5C7 14.1 8.2 15 9.8 15C11 15 11.8 14.6 12.4 13.8C12.6 14.3 12.9 14.6 13.2 14.9L14.7 14.3ZM12.1 11.6C12.1 12.7 11.4 13.4 10.4 13.4C9.7 13.4 9.2 13 9.2 12.3C9.2 11.2 10.6 11 12.1 11V11.6Z" fill="#FFFFFF"/>' +
+        '<path d="M5.4 17.1C8.8 19.6 14.5 19.8 18.2 17.5" stroke="#FF9900" stroke-width="2" stroke-linecap="round"/>' +
+        '<path d="M16.2 16.4L19.1 16.9L18.1 19.7" stroke="#FF9900" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>' +
+        "</svg>",
+    },
+    pichau: {
+      id: "pichau",
+      label: "Pichau",
+      accent: "#E11D48",
+      svg:
+        '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">' +
+        '<rect width="24" height="24" rx="5.5" fill="#E11D48"/>' +
+        '<path d="M15 0H18.5A5.5 5.5 0 0 1 24 5.5V24H17L15 0Z" fill="#BE123C" fill-opacity="0.5"/>' +
+        '<path d="M7.2 5.2H13.5C16.5 5.2 18.2 6.8 18.2 9.5C18.2 12.2 16.5 13.9 13.5 13.9H10.5V18.8H7.2V5.2ZM10.5 11.2H13.1C14.3 11.2 14.9 10.6 14.9 9.5C14.9 8.5 14.3 7.9 13.1 7.9H10.5V11.2Z" fill="#FFFFFF"/>' +
+        "</svg>",
+    },
+    terabyte: {
+      id: "terabyte",
+      label: "Terabyte",
+      accent: "#F97316",
+      svg:
+        '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">' +
+        '<rect width="24" height="24" rx="5.5" fill="#F97316"/>' +
+        '<path d="M0 15L9 24H5.5A5.5 5.5 0 0 1 0 18.5V15Z" fill="#EA580C"/>' +
+        '<path d="M5.6 5.8H18.4V8.9H13.7V18.8H10.3V8.9H5.6V5.8Z" fill="#FFFFFF"/>' +
+        "</svg>",
+    },
+    magalu: {
+      id: "magalu",
+      label: "Magalu",
+      accent: "#0086FF",
+      svg:
+        '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">' +
+        '<rect width="24" height="24" rx="5.5" fill="#0086FF"/>' +
+        '<path d="M5.2 18.2V6.2H8.4L12 12.1L15.6 6.2H18.8V18.2H15.8V11.2L12.7 16.2H11.3L8.2 11.2V18.2H5.2Z" fill="#FFFFFF"/>' +
+        "</svg>",
+    },
+    bookstore: {
+      id: "bookstore",
+      label: "Livraria",
+      accent: "#BE185D",
+      svg:
+        '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">' +
+        '<rect width="24" height="24" rx="5.5" fill="#BE185D"/>' +
+        '<path d="M4.8 7.4C4.8 6.8 5.3 6.3 5.9 6.3H9.2C10.5 6.3 11.6 7 12 8C12.4 7 13.5 6.3 14.8 6.3H18.1C18.7 6.3 19.2 6.8 19.2 7.4V16.6C19.2 17.1 18.7 17.6 18.2 17.6H14.6C13.4 17.6 12.4 18.1 12 18.9C11.6 18.1 10.6 17.6 9.4 17.6H5.8C5.3 17.6 4.8 17.1 4.8 16.6V7.4Z" fill="#FFFFFF"/>' +
+        '<path d="M12 8V18.6" stroke="#BE185D" stroke-width="1.35" stroke-linecap="round"/>' +
+        '<path d="M14.6 6.3H16.8V10.6L15.7 9.7L14.6 10.6V6.3Z" fill="#F59E0B"/>' +
+        "</svg>",
+    },
+    generic: {
+      id: "generic",
+      label: "Loja",
+      accent: "#64748B",
+      svg:
+        '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">' +
+        '<rect width="24" height="24" rx="5.5" fill="#1E293B"/>' +
+        '<rect x="0.75" y="0.75" width="22.5" height="22.5" rx="4.75" stroke="#475569" stroke-width="1.2"/>' +
+        '<path d="M5.5 9.5L6.7 6H17.3L18.5 9.5C18.5 10.7 17.5 11.6 16.3 11.6C15.5 11.6 14.8 11.2 14.4 10.6C14 11.2 13.3 11.6 12.5 11.6H11.5C10.7 11.6 10 11.2 9.6 10.6C9.2 11.2 8.5 11.6 7.7 11.6C6.5 11.6 5.5 10.7 5.5 9.5Z" fill="#A3E635"/>' +
+        '<path d="M7 12.6H17V18H7V12.6ZM10.6 14.4V18H13.4V14.4H10.6Z" fill="#E2E8F0"/>' +
+        "</svg>",
+    },
+  };
+
+  function getStoreBrandMeta(storeName, source = "") {
+    const st = normalizeText(storeName);
+    const src = normalizeText(source);
+
+    const detectDirectBrand = (text) => {
+      if (!text) return null;
+      if (text.includes("kabum")) return STORE_BRANDS.kabum;
+      if (text.includes("gigantec")) return STORE_BRANDS.gigantec;
+      if (text.includes("pichau")) return STORE_BRANDS.pichau;
+      if (text.includes("terabyte")) return STORE_BRANDS.terabyte;
+      if (text.includes("magalu") || text.includes("magazine luiza")) return STORE_BRANDS.magalu;
+      if (text.includes("amazon")) return STORE_BRANDS.amazon;
+      if (text.includes("aliexpress") || text.includes("ali express")) return STORE_BRANDS.aliexpress;
+      if (
+        text.includes("livrarias curitiba") ||
+        text.includes("livraria curitiba") ||
+        text.includes("mundos infinitos") ||
+        text.includes("leitura") ||
+        text.includes("panini") ||
+        text.includes("newpop") ||
+        text.includes("comix") ||
+        text.includes("martins fontes") ||
+        /\bjbc\b/.test(text)
+      ) {
+        return STORE_BRANDS.bookstore;
+      }
+      if (text.includes("shopee")) return STORE_BRANDS.shopee;
+      return null;
+    };
+
+    const isShopeeOrigin = src === "shopee" || st.includes("shopee");
+    if (isShopeeOrigin) {
+      const subText = st.replace(/\bshopee\b/g, " ").trim();
+      const subBrand = detectDirectBrand(subText);
+      if (subBrand && subBrand.id !== "shopee") {
+        return {
+          ...STORE_BRANDS.shopee,
+          subBrand,
+          label: `${STORE_BRANDS.shopee.label} • ${subBrand.label}`,
+        };
+      }
+      return STORE_BRANDS.shopee;
+    }
+
+    const direct = detectDirectBrand(st);
+    if (direct) return direct;
+
+    if (src === "aliexpress") return STORE_BRANDS.aliexpress;
+    if (src === "amazon") return STORE_BRANDS.amazon;
+
+    return STORE_BRANDS.generic;
+  }
+
+  function renderStoreLogo(storeName, source = "", size = "sm") {
+    const meta = getStoreBrandMeta(storeName, source);
+    const sz = size === "xs" || size === "md" ? size : "sm";
+    if (meta.subBrand) {
+      return (
+        `<span class="dd-store-logo-dual is-${sz}" aria-hidden="true">` +
+        `<span class="dd-store-logo is-${sz} brand-${meta.id}">${meta.svg}</span>` +
+        `<span class="dd-store-logo is-${sz} brand-${meta.subBrand.id} is-sub">${meta.subBrand.svg}</span>` +
+        `</span>`
+      );
+    }
+    return `<span class="dd-store-logo is-${sz} brand-${meta.id}" aria-hidden="true">${meta.svg}</span>`;
+  }
+
   const toastEl = document.getElementById("dd-toast");
   let toastTimer = null;
   function showToast(msg) {
@@ -392,7 +590,7 @@
         <div class="f-label">Envio &amp; Taxas</div>
         <div class="origin-bar" id="web-origin">
           <button type="button" class="origin-btn active" data-origin="all">Todas</button>
-          <button type="button" class="origin-btn" data-origin="br">🇧🇷 Brasil</button>
+          <button type="button" class="origin-btn" data-origin="br">${renderBrFlagSvg()}<span>Brasil</span></button>
           <button type="button" class="origin-btn" data-origin="intl">🌍 Import.</button>
         </div>
       </div>
@@ -411,10 +609,15 @@
       <div class="f-block" data-hide-on-coupons="1">
         <div class="f-label">Plataforma</div>
         <div class="platform-pills" id="web-provider-pills">
-          ${PLATFORMS.map(
-            (p) =>
-              `<button type="button" class="plat-pill${p.id === "all" ? " active" : ""}" data-platform="${p.id}" data-provider="${p.provider}" data-store="${escapeHtml(p.store)}">${p.label}</button>`
-          ).join("")}
+          ${PLATFORMS.map((p) => {
+            const iconHtml =
+              p.id === "all"
+                ? ""
+                : p.id === "lomadee"
+                ? renderBrFlagSvg("dd-flag-br is-xs")
+                : renderStoreLogo(p.store || p.label, p.provider, "xs");
+            return `<button type="button" class="plat-pill${p.id === "all" ? " active" : ""}" data-platform="${p.id}" data-provider="${p.provider}" data-store="${escapeHtml(p.store)}">${iconHtml}<span>${p.label}</span></button>`;
+          }).join("")}
         </div>
       </div>
 
@@ -693,7 +896,7 @@
             : "";
         rows.push(`
           <button type="button" class="dd-option${isSel ? " selected" : ""}" data-store="${escapeHtml(st.name)}" role="option" aria-selected="${isSel}">
-            <span class="dd-option-name">${escapeHtml(st.name)}${officialMark}</span>
+            <span class="dd-option-name">${renderStoreLogo(st.name, "", "xs")}<span class="dd-option-text">${escapeHtml(st.name)}</span>${officialMark}</span>
             <span class="dd-option-right">
               ${countBadge}
               <span class="dd-check">✓</span>
@@ -832,15 +1035,34 @@
     }
     const activePlatId = resolveActivePlatformId();
     if (activePlatId === "kabum" || activePlatId === "gigantec") {
-      chips.push({ key: "platform_store", label: PLATFORM_MAP[activePlatId].label });
+      chips.push({
+        key: "platform_store",
+        label: PLATFORM_MAP[activePlatId].label,
+        iconHtml: renderStoreLogo(PLATFORM_MAP[activePlatId].store, "awin", "xs"),
+      });
     } else {
       if (state.provider !== "all") {
-        chips.push({ key: "provider", label: PROVIDER_LABELS[state.provider] || state.provider });
+        const provLabel = PROVIDER_LABELS[state.provider] || state.provider;
+        const provIcon =
+          state.provider === "lomadee"
+            ? renderBrFlagSvg("dd-flag-br is-xs")
+            : renderStoreLogo(provLabel, state.provider, "xs");
+        chips.push({ key: "provider", label: provLabel, iconHtml: provIcon });
       }
-      if (state.store) chips.push({ key: "store", label: `Loja: ${state.store}` });
+      if (state.store) {
+        chips.push({
+          key: "store",
+          label: `Loja: ${state.store}`,
+          iconHtml: renderStoreLogo(state.store, "", "xs"),
+        });
+      }
     }
     if (state.origin !== "all") {
-      chips.push({ key: "origin", label: state.origin === "br" ? "🇧🇷 Brasil (Sem taxa)" : "🌍 Importados" });
+      chips.push(
+        state.origin === "br"
+          ? { key: "origin", label: "Brasil (Sem taxa)", iconHtml: renderBrFlagSvg("dd-flag-br is-xs") }
+          : { key: "origin", label: "🌍 Importados" }
+      );
     }
     if (state.minPrice || state.maxPrice) {
       if (state.minPrice && state.maxPrice) chips.push({ key: "price", label: `R$ ${state.minPrice} – R$ ${state.maxPrice}` });
@@ -857,31 +1079,32 @@
   function syncAmazonLink() {
     if (!amazonSearchBtn) return;
     const q = state.query.trim();
+    let label = "Ofertas Amazon BR ↗";
     if (q) {
       amazonSearchBtn.href = safeHttpUrl(
         `https://www.amazon.com.br/s?k=${encodeURIComponent(q)}&tag=${AMAZON_TAG}`,
         "https://www.amazon.com.br/"
       );
-      amazonSearchBtn.textContent = `Amazon BR: "${q.slice(0, 16)}${q.length > 16 ? "…" : ""}" ↗`;
+      label = `Amazon BR: "${q.slice(0, 16)}${q.length > 16 ? "…" : ""}" ↗`;
     } else if (state.category === "manga") {
       amazonSearchBtn.href = safeHttpUrl(
         `https://www.amazon.com.br/s?k=manga&tag=${AMAZON_TAG}`,
         "https://www.amazon.com.br/"
       );
-      amazonSearchBtn.textContent = "Mangás na Amazon BR ↗";
+      label = "Mangás na Amazon BR ↗";
     } else if (state.category === "pc") {
       amazonSearchBtn.href = safeHttpUrl(
         `https://www.amazon.com.br/s?k=pc+gamer+hardware&tag=${AMAZON_TAG}`,
         "https://www.amazon.com.br/"
       );
-      amazonSearchBtn.textContent = "PC Gamer na Amazon BR ↗";
+      label = "PC Gamer na Amazon BR ↗";
     } else {
       amazonSearchBtn.href = safeHttpUrl(
         `https://www.amazon.com.br/gp/goldbox?tag=${AMAZON_TAG}`,
         "https://www.amazon.com.br/"
       );
-      amazonSearchBtn.textContent = "Ofertas Amazon BR ↗";
     }
+    amazonSearchBtn.innerHTML = `${renderStoreLogo("Amazon BR", "amazon", "sm")}<span>${escapeHtml(label)}</span>`;
   }
 
   function syncAllControlStates() {
@@ -928,7 +1151,11 @@
 
     // Store trigger label
     if (storeTriggerLabel) {
-      storeTriggerLabel.textContent = state.store || "Todas as lojas";
+      if (state.store) {
+        storeTriggerLabel.innerHTML = `${renderStoreLogo(state.store, state.provider !== "all" ? state.provider : "", "xs")}<span class="dd-trigger-text">${escapeHtml(state.store)}</span>`;
+      } else {
+        storeTriggerLabel.textContent = "Todas as lojas";
+      }
     }
 
     // Price inputs & presets
@@ -976,7 +1203,7 @@
         activeChipsEl.innerHTML = activeChips
           .map(
             (c) =>
-              `<span class="active-chip">${escapeHtml(c.label)}<button type="button" data-remove-filter="${c.key}" aria-label="Remover filtro ${escapeHtml(c.label)}">×</button></span>`
+              `<span class="active-chip">${c.iconHtml || ""}<span>${escapeHtml(c.label)}</span><button type="button" data-remove-filter="${c.key}" aria-label="Remover filtro ${escapeHtml(c.label)}">×</button></span>`
           )
           .join("");
       }
@@ -1342,7 +1569,7 @@
             <span class="ticker-drop">${drop}</span>
             <span class="ticker-name">${escapeHtml(d.title)}</span>
             <span class="ticker-price">${formatBRL(d.best_price)}</span>
-            <span class="ticker-store">• ${escapeHtml(d.store)}</span>
+            <span class="ticker-store">${renderStoreLogo(d.store, d.source, "xs")}<span>${escapeHtml(d.store)}</span></span>
           </a>
         `;
       })
@@ -1362,6 +1589,8 @@
     const thumbWrap = imgEl?.closest(".feat-thumb");
     const titleEl = document.getElementById("hero-highlight-title");
     const nicheEl = document.getElementById("hero-niche-badge");
+    const heroOriginEl = document.getElementById("hero-origin-badge");
+    const heroPerksEl = document.getElementById("hero-highlight-perks");
     const nowEl = document.getElementById("hero-highlight-now");
     const oldEl = document.getElementById("hero-highlight-old");
     const storeEl = document.getElementById("hero-highlight-store");
@@ -1372,6 +1601,17 @@
       nicheEl.textContent = nLabel;
       nicheEl.classList.remove("hidden");
     }
+    if (heroOriginEl) {
+      const isLocalBr =
+        item.is_local_br !== undefined ? Boolean(item.is_local_br) : item.source !== "aliexpress";
+      heroOriginEl.className = `feat-origin-pill ${isLocalBr ? "br" : "intl"}`;
+      heroOriginEl.innerHTML =
+        isLocalBr && item.source === "aliexpress"
+          ? `${renderBrFlagSvg("dd-flag-br is-xs")}<span>Estoque BR</span>`
+          : isLocalBr
+          ? `${renderBrFlagSvg("dd-flag-br is-xs")}<span>Sem taxa</span>`
+          : `<span>🌍 Importado</span>`;
+    }
     if (titleEl) titleEl.textContent = item.title;
     if (nowEl) nowEl.textContent = formatBRL(item.best_price);
     if (oldEl) {
@@ -1380,6 +1620,27 @@
         oldEl.classList.remove("hidden");
       } else {
         oldEl.classList.add("hidden");
+      }
+    }
+    if (heroPerksEl) {
+      const coupon = extractDealCoupon(item);
+      const perkParts = [];
+      if (coupon) {
+        perkParts.push(
+          `<span class="feat-coupon-pill" title="${escapeHtml(coupon.title)}"><span aria-hidden="true">🎟️</span><span>Cupom</span><strong>${escapeHtml(coupon.code)}</strong></span>`
+        );
+      }
+      if (hasShopeePixHint(item)) {
+        perkParts.push(
+          `<span class="feat-pix-pill" title="Confira cupons de frete grátis e desconto no Pix direto no app da Shopee"><span aria-hidden="true">⚡</span><span>Pix/Cupom no app</span></span>`
+        );
+      }
+      if (perkParts.length) {
+        heroPerksEl.innerHTML = perkParts.join("");
+        heroPerksEl.classList.remove("hidden");
+      } else {
+        heroPerksEl.innerHTML = "";
+        heroPerksEl.classList.add("hidden");
       }
     }
     if (storeEl) {
@@ -1395,7 +1656,7 @@
       const low30dBadge = item.is_lowest_30d
         ? `<span class="lowest-30d-pill" title="Menor preço registrado nos últimos 30 dias">📉 Menor 30d</span>`
         : "";
-      storeEl.innerHTML = `${officialBadge}${multiBadge}${low30dBadge}<span class="feat-store-text">${escapeHtml(item.store)}${ratingTxt}</span>`;
+      storeEl.innerHTML = `<span class="feat-store-brand">${renderStoreLogo(item.store, item.source, "sm")}<span class="feat-store-text">${escapeHtml(item.store)}${ratingTxt}</span></span>${officialBadge}${multiBadge}${low30dBadge}`;
     }
     if (pillEl) {
       pillEl.textContent = item.savings_percent > 0 ? `-${item.savings_percent}% DROP` : "OFERTA DESTAQUE";
@@ -1593,9 +1854,9 @@
     const isLocalBr = d.is_local_br !== undefined ? Boolean(d.is_local_br) : d.source !== "aliexpress";
     const originHtml =
       isLocalBr && d.source === "aliexpress"
-        ? `<span class="origin-badge br">🇧🇷 Estoque BR</span>`
+        ? `<span class="origin-badge br">${renderBrFlagSvg()}<span>Estoque BR</span></span>`
         : isLocalBr
-        ? `<span class="origin-badge br">🇧🇷 Sem taxa</span>`
+        ? `<span class="origin-badge br">${renderBrFlagSvg()}<span>Sem taxa</span></span>`
         : `<span class="origin-badge intl" title="Sujeito a impostos de importação">🌍 Importado</span>`;
 
     const hasDirectPix = hasDirectPixPrice(d);
@@ -1688,7 +1949,7 @@
               const safeSubUrl = safeHttpUrl(o.affiliate_url, "#comparador");
               return `
                 <div class="deal-sub-row">
-                  <a href="${escapeHtml(safeSubUrl)}" target="_blank" rel="noopener noreferrer" data-track-store="${escapeHtml(o.store || "")}" data-track-provider="${escapeHtml(o.source || "")}" data-track-title="${escapeHtml(o.title || d.title || "")}" data-track-price="${Number(o.price || 0)}">${escapeHtml(o.store)} ↗</a>
+                  <a href="${escapeHtml(safeSubUrl)}" target="_blank" rel="noopener noreferrer" data-track-store="${escapeHtml(o.store || "")}" data-track-provider="${escapeHtml(o.source || "")}" data-track-title="${escapeHtml(o.title || d.title || "")}" data-track-price="${Number(o.price || 0)}">${renderStoreLogo(o.store, o.source, "xs")}<span class="deal-sub-store-name">${escapeHtml(o.store)} ↗</span></a>
                   <strong>${formatBRL(o.price)}</strong>
                 </div>`;
             })
@@ -1733,6 +1994,7 @@
             </h3>
             <div class="deal-store-row">
               <span class="deal-store-wrap">
+                ${renderStoreLogo(d.store, d.source, "sm")}
                 <span class="deal-store-name">${escapeHtml(d.store)}</span>
                 ${officialTagHtml}
               </span>
@@ -1817,7 +2079,7 @@
     return `
       <article class="coupon-card" data-source="${escapeHtml(src)}" data-track-store="${escapeHtml(c.store || "")}" data-track-title="${escapeHtml(c.title || "")}" style="--stagger:${staggerMs}ms">
         <div class="coupon-top">
-          <span class="coupon-store">🏪 ${escapeHtml(c.store)}${officialMark}</span>
+          <span class="coupon-store">${renderStoreLogo(c.store, c.source, "md")}<span class="coupon-store-name">${escapeHtml(c.store)}</span>${officialMark}</span>
           <span class="coupon-exp">${escapeHtml(expStr)}</span>
         </div>
         <div class="coupon-scope-row">
@@ -1850,7 +2112,7 @@
       resultsEl.innerHTML = `
         <div class="amazon-companion">
           <div>
-            <h3>📦 Buscar direto na Amazon Brasil</h3>
+            <h3>${renderStoreLogo("Amazon BR", "amazon", "md")}<span>Buscar direto na Amazon Brasil</span></h3>
             <p>A Amazon BR ainda usa links oficiais do programa Associados sem feed de preço em tempo real. Clique ao lado pra abrir a busca verificada já com o seu termo ou categoria.</p>
           </div>
           <a class="btn btn-primary" href="${escapeHtml(safeAmzUrl)}" target="_blank" rel="noopener noreferrer">Abrir na Amazon BR ↗</a>
@@ -1969,7 +2231,7 @@
           return `
             <div class="coupon-pill-card" data-track-store="${escapeHtml(c.store || "")}" data-track-title="${escapeHtml(c.title || "")}">
               <div class="coupon-pill-meta">
-                <span class="coupon-pill-store">${escapeHtml(c.store)}</span>
+                <span class="coupon-pill-store">${renderStoreLogo(c.store, c.source, "xs")}<span class="coupon-pill-store-name">${escapeHtml(c.store)}</span></span>
                 <span class="coupon-pill-off">${escapeHtml(badge)}</span>
               </div>
               <div class="coupon-pill-desc" title="${escapeHtml(c.title)}">${escapeHtml(shortDesc || c.title)}</div>
@@ -2697,7 +2959,11 @@
         p.is_official_store || isOfficialStoreItem(p)
           ? `<span class="ac-prod-official" title="Loja Oficial">✓</span>`
           : "";
-      const originFlag = p.is_local_br === false ? "🌍" : "🇧🇷";
+      const originFlag =
+        p.is_local_br === false
+          ? `<span aria-hidden="true">🌍</span>`
+          : renderBrFlagSvg("dd-flag-br is-xs");
+      const originTitle = p.is_local_br === false ? "Importado" : "Brasil · Sem taxa";
       const isFallback = !resolvedImg || safeImg === fallbackIconUrl;
       const targetAttrs = safeUrl ? ' target="_blank" rel="noopener noreferrer"' : "";
 
@@ -2723,7 +2989,8 @@
           <span class="ac-prod-info">
             <span class="ac-prod-title">${highlightMatchHtml(p.title, rawVal)}</span>
             <span class="ac-prod-meta">
-              <span class="ac-prod-store">${originFlag} ${escapeHtml(p.store || "Loja parceira")}${officialHtml}</span>
+              <span class="ac-prod-store">${renderStoreLogo(p.store, p.source, "xs")}<span class="ac-prod-store-name">${escapeHtml(p.store || "Loja parceira")}</span>${officialHtml}</span>
+              <span class="ac-prod-origin" title="${originTitle}">${originFlag}</span>
               ${multiHtml}
               ${liveHtml}
             </span>
@@ -3801,7 +4068,7 @@
 
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register(`${assetPrefix}sw.js?v=19`).catch(() => {});
+      navigator.serviceWorker.register(`${assetPrefix}sw.js?v=20`).catch(() => {});
     });
   }
 

@@ -586,9 +586,24 @@ input[type="number"] {
 .ac-prod-store {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
   font-weight: 600;
   color: var(--text-soft);
+}
+
+.ac-prod-store-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ac-prod-origin {
+  display: inline-flex;
+  align-items: center;
+  line-height: 1;
+  flex-shrink: 0;
 }
 
 .ac-prod-official {
@@ -1213,6 +1228,9 @@ input[type="number"] {
 }
 
 .ticker-store {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   color: var(--muted);
   font-size: 0.71rem;
 }
@@ -1470,7 +1488,12 @@ input[type="number"] {
 }
 
 .feat-niche-row {
-  margin-bottom: 4px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 5px;
+  min-width: 0;
 }
 
 .feat-niche-badge {
@@ -1486,6 +1509,84 @@ input[type="number"] {
   border: 1px solid rgba(255, 255, 255, 0.11);
   border-radius: 999px;
   padding: 2px 8px;
+  white-space: nowrap;
+}
+
+.feat-origin-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  border-radius: 999px;
+  padding: 2px 7px;
+  white-space: nowrap;
+  line-height: 1.2;
+}
+
+.feat-origin-pill.br {
+  background: rgba(11, 22, 14, 0.88);
+  color: var(--lime-bright);
+  border: 1px solid rgba(163, 230, 53, 0.36);
+}
+
+.feat-origin-pill.intl {
+  background: rgba(24, 17, 7, 0.88);
+  color: var(--amber-bright);
+  border: 1px solid rgba(245, 158, 11, 0.4);
+}
+
+.feat-perks {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 5px;
+  min-width: 0;
+}
+
+.feat-coupon-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.16), rgba(245, 158, 11, 0.06));
+  border: 1px dashed rgba(251, 191, 36, 0.52);
+  color: #fde68a;
+  font-size: 0.67rem;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.feat-coupon-pill strong {
+  font-family: var(--font-mono);
+  color: var(--amber-bright);
+  letter-spacing: 0.04em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.feat-pix-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(52, 211, 153, 0.32);
+  color: #6ee7b7;
+  font-size: 0.67rem;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
 }
 
 .feat-dots {
@@ -1634,18 +1735,27 @@ input[type="number"] {
 .feat-store {
   display: flex;
   align-items: center;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 5px 6px;
   font-size: 0.77rem;
   color: var(--text-soft);
-  margin-top: 5px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  margin-top: 6px;
+  min-width: 0;
+}
+
+.feat-store-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .feat-store-text {
+  font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Dual Niche Portal Tiles */
@@ -1785,9 +1895,16 @@ input[type="number"] {
 }
 
 .coupon-pill-store {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
   font-size: 0.72rem;
   font-weight: 700;
   color: var(--text-soft);
+}
+
+.coupon-pill-store-name {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2500,6 +2617,10 @@ input[type="number"] {
 }
 
 .origin-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
   padding: 7px 4px;
   border-radius: 7px;
   border: none;
@@ -2571,6 +2692,9 @@ input[type="number"] {
 }
 
 .plat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 6px 10px;
   border-radius: 8px;
   border: 1px solid var(--border);
@@ -2623,6 +2747,16 @@ input[type="number"] {
 }
 
 .dd-trigger-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dd-trigger-text {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2704,7 +2838,13 @@ input[type="number"] {
 }
 
 .dd-option-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   min-width: 0;
+}
+
+.dd-option-text {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3022,7 +3162,7 @@ input[type="number"] {
 .btn-amazon-pill {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 7px;
   height: 38px;
   padding: 0 12px;
   border-radius: 10px;
@@ -3338,8 +3478,12 @@ input[type="number"] {
 }
 
 .origin-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-size: 0.68rem;
   font-weight: 700;
+  line-height: 1.15;
   padding: 4px 8px;
   border-radius: 7px;
   backdrop-filter: blur(8px);
@@ -3783,16 +3927,24 @@ input[type="number"] {
 
 .deal-sub-row {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
   font-size: 0.78rem;
 }
 
 .deal-sub-row a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text-soft);
+}
+
+.deal-sub-store-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--text-soft);
 }
 
 .deal-sub-row a:hover { color: var(--amber-bright); }
@@ -3893,7 +4045,7 @@ input[type="number"] {
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 7px;
   font-weight: 800;
   color: var(--text);
 }
@@ -3946,6 +4098,9 @@ input[type="number"] {
 }
 
 .amazon-companion h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
   font-family: var(--font-display);
   font-size: 1.15rem;
   margin-bottom: 6px;
@@ -4583,6 +4738,11 @@ footer {
     border-radius: 16px;
   }
 
+  .feat-body {
+    gap: 11px;
+    align-items: flex-start;
+  }
+
   .feat-thumb {
     width: 68px;
     height: 68px;
@@ -4595,6 +4755,18 @@ footer {
 
   .feat-now {
     font-size: 1.24rem;
+  }
+
+  .feat-niche-badge,
+  .feat-origin-pill {
+    font-size: 0.62rem;
+    padding: 2px 6px;
+  }
+
+  .feat-coupon-pill,
+  .feat-pix-pill {
+    font-size: 0.64rem;
+    padding: 2px 6px;
   }
 
   .portal-tile {
@@ -5012,6 +5184,9 @@ footer {
 }
 
 .ext-lp-store-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 5px 11px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.05);
@@ -5070,6 +5245,105 @@ footer {
   .ext-steps-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* ==================== CRISP INLINE SVG BRAZIL FLAG & STORE BRAND LOGOS ==================== */
+.dd-flag-br {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 11.5px;
+  border-radius: 2.5px;
+  overflow: hidden;
+  flex-shrink: 0;
+  vertical-align: -0.1em;
+  line-height: 0;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.24),
+    0 1px 3px rgba(0, 0, 0, 0.42);
+}
+
+.dd-flag-br svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.dd-flag-br.is-xs {
+  width: 14px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.inline-flag-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  vertical-align: baseline;
+}
+
+.dd-store-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 5px;
+  overflow: hidden;
+  flex-shrink: 0;
+  line-height: 0;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.14),
+    0 1px 3px rgba(0, 0, 0, 0.34);
+}
+
+.dd-store-logo svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.dd-store-logo.is-xs {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+}
+
+.dd-store-logo.is-sm {
+  width: 17px;
+  height: 17px;
+  border-radius: 5px;
+}
+
+.dd-store-logo.is-md {
+  width: 20px;
+  height: 20px;
+  border-radius: 5.5px;
+}
+
+.dd-store-logo.brand-amazon {
+  box-shadow:
+    0 0 0 1px rgba(255, 153, 0, 0.44),
+    0 1px 3px rgba(0, 0, 0, 0.4);
+}
+
+.dd-store-logo-dual {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  line-height: 0;
+}
+
+.dd-store-logo-dual .dd-store-logo.is-sub {
+  margin-left: -4px;
+  box-shadow:
+    0 0 0 1.5px #0f1612,
+    0 1px 3px rgba(0, 0, 0, 0.44);
+}
+
+.dd-store-logo-dual.is-xs .dd-store-logo.is-sub {
+  margin-left: -3px;
 }
 
 /* Respect Reduced Motion */
