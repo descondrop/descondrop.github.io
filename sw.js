@@ -1,4 +1,4 @@
-const CACHE_NAME = "descondrop-pwa-v22";
+const CACHE_NAME = "descondrop-pwa-v23";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
@@ -14,13 +14,23 @@ const PRECACHE_URLS = [
   "./categorias/ssds-e-memorias.html",
   "./categorias/mangas.html",
   "./categorias/mangas-seinen-e-classicos.html",
-  "./styles.css?v=20",
-  "./app.js?v=20",
+  "./styles.css?v=21",
+  "./app.js?v=21",
   "./manifest.webmanifest",
   "./assets/favicon.png",
   "./assets/icon128.png",
   "./assets/icon-192.png",
-  "./assets/icon-512.png"
+  "./assets/icon-512.png",
+  "./assets/stores/kabum.png",
+  "./assets/stores/gigantec.png",
+  "./assets/stores/shopee.png",
+  "./assets/stores/aliexpress.png",
+  "./assets/stores/amazon.png",
+  "./assets/stores/pichau.png",
+  "./assets/stores/terabyte.png",
+  "./assets/stores/magalu.png",
+  "./assets/stores/livrariascuritiba.png",
+  "./assets/stores/mundosinfinitos.png"
 ];
 
 self.addEventListener("install", (event) => {

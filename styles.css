@@ -5298,10 +5298,21 @@ footer {
     0 1px 3px rgba(0, 0, 0, 0.34);
 }
 
-.dd-store-logo svg {
+.dd-store-logo svg,
+.dd-store-logo img.dd-store-logo-img {
   width: 100%;
   height: 100%;
   display: block;
+  object-fit: cover;
+}
+
+.dd-store-logo.is-light-bg {
+  background: #ffffff;
+  padding: 1.5px;
+}
+
+.dd-store-logo.is-light-bg img.dd-store-logo-img {
+  object-fit: contain;
 }
 
 .dd-store-logo.is-xs {

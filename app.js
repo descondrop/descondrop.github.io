@@ -311,93 +311,65 @@
       id: "kabum",
       label: "KaBuM!",
       accent: "#FF6500",
-      svg:
-        '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">' +
-        '<rect width="24" height="24" rx="5.5" fill="#0060B1"/>' +
-        '<path d="M0 5.5A5.5 5.5 0 0 1 5.5 0H18.5A5.5 5.5 0 0 1 24 5.5V7.5L0 11.5V5.5Z" fill="#0B74CC" fill-opacity="0.45"/>' +
-        '<path d="M6.2 5.2H9.6V18.8H6.2Z" fill="#FFFFFF"/>' +
-        '<path d="M10.2 12L15.4 5.2H19.4L13.7 12L19.6 18.8H15.5L10.2 12Z" fill="#FF6500"/>' +
-        "</svg>",
+      img: "assets/stores/kabum.png",
     },
     gigantec: {
       id: "gigantec",
       label: "Gigantec",
       accent: "#38BDF8",
-      svg:
-        '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">' +
-        '<rect width="24" height="24" rx="5.5" fill="#0369A1"/>' +
-        '<path d="M12 0H18.5A5.5 5.5 0 0 1 24 5.5V12L12 0Z" fill="#0284C7"/>' +
-        '<path d="M18.2 7.2L15.9 9.5C15 8.5 13.7 8 12.2 8C9.6 8 7.8 9.8 7.8 12C7.8 14.3 9.6 16 12.2 16C14.1 16 15.4 15.1 15.8 13.7H12.2V11.1H19V13.1C19 16.9 16.2 19 12.1 19C7.8 19 4.7 16 4.7 12C4.7 8 7.8 5 12.2 5C14.7 5 16.8 5.8 18.2 7.2Z" fill="#FFFFFF"/>' +
-        '<rect x="12.2" y="11.1" width="6.8" height="2.6" rx="0.6" fill="#38BDF8"/>' +
-        "</svg>",
+      img: "assets/stores/gigantec.png",
+      lightBg: true,
     },
     shopee: {
       id: "shopee",
       label: "Shopee",
       accent: "#EE4D2D",
-      svg:
-        '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">' +
-        '<rect width="24" height="24" rx="5.5" fill="#EE4D2D"/>' +
-        '<path d="M9 6.6V6.1C9 4.4 10.3 3.2 12 3.2C13.7 3.2 15 4.4 15 6.1V6.6" stroke="#FFFFFF" stroke-width="1.65" stroke-linecap="round"/>' +
-        '<path d="M6 7H18" stroke="#FFFFFF" stroke-width="1.15" stroke-linecap="round" opacity="0.34"/>' +
-        '<path d="M15.4 11.1C14.8 9.9 13.5 9.3 12 9.3C10.1 9.3 8.7 10.3 8.7 11.7C8.7 13.2 10 13.8 12.1 14.2C14.4 14.7 15.8 15.4 15.8 17.2C15.8 18.9 14.2 20.1 11.9 20.1C9.9 20.1 8.5 19.3 7.8 18" stroke="#FFFFFF" stroke-width="2.15" stroke-linecap="round"/>' +
-        "</svg>",
+      img: "assets/stores/shopee.png",
     },
     aliexpress: {
       id: "aliexpress",
       label: "AliExpress",
       accent: "#FF4747",
-      svg:
-        '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">' +
-        '<rect width="24" height="24" rx="5.5" fill="#FF4747"/>' +
-        '<path d="M24 6V18.5A5.5 5.5 0 0 1 18.5 24H5.5L24 6Z" fill="#FF6A00" fill-opacity="0.72"/>' +
-        '<path d="M12 4.8L6.7 15.4H9.4L10.4 13.1H13.6L14.6 15.4H17.3L12 4.8ZM11.1 11.1L12 8.7L12.9 11.1H11.1Z" fill="#FFFFFF"/>' +
-        '<path d="M7.2 17.7Q12 21 16.8 17.7" stroke="#FFFFFF" stroke-width="1.95" stroke-linecap="round" opacity="0.95"/>' +
-        "</svg>",
+      img: "assets/stores/aliexpress.png",
     },
     amazon: {
       id: "amazon",
       label: "Amazon BR",
       accent: "#FF9900",
-      svg:
-        '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">' +
-        '<rect width="24" height="24" rx="5.5" fill="#131921"/>' +
-        '<path d="M14.7 14.3C14.4 14 14.3 13.5 14.3 12.8V9.5C14.3 7.5 13 6.3 10.6 6.3C8.9 6.3 7.6 7 7.1 8.3L9.2 8.8C9.5 8.1 10 7.8 10.7 7.8C11.6 7.8 12.1 8.2 12.1 9.1V9.6C10.1 9.7 7 10.1 7 12.5C7 14.1 8.2 15 9.8 15C11 15 11.8 14.6 12.4 13.8C12.6 14.3 12.9 14.6 13.2 14.9L14.7 14.3ZM12.1 11.6C12.1 12.7 11.4 13.4 10.4 13.4C9.7 13.4 9.2 13 9.2 12.3C9.2 11.2 10.6 11 12.1 11V11.6Z" fill="#FFFFFF"/>' +
-        '<path d="M5.4 17.1C8.8 19.6 14.5 19.8 18.2 17.5" stroke="#FF9900" stroke-width="2" stroke-linecap="round"/>' +
-        '<path d="M16.2 16.4L19.1 16.9L18.1 19.7" stroke="#FF9900" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>' +
-        "</svg>",
+      img: "assets/stores/amazon.png",
     },
     pichau: {
       id: "pichau",
       label: "Pichau",
       accent: "#E11D48",
-      svg:
-        '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">' +
-        '<rect width="24" height="24" rx="5.5" fill="#E11D48"/>' +
-        '<path d="M15 0H18.5A5.5 5.5 0 0 1 24 5.5V24H17L15 0Z" fill="#BE123C" fill-opacity="0.5"/>' +
-        '<path d="M7.2 5.2H13.5C16.5 5.2 18.2 6.8 18.2 9.5C18.2 12.2 16.5 13.9 13.5 13.9H10.5V18.8H7.2V5.2ZM10.5 11.2H13.1C14.3 11.2 14.9 10.6 14.9 9.5C14.9 8.5 14.3 7.9 13.1 7.9H10.5V11.2Z" fill="#FFFFFF"/>' +
-        "</svg>",
+      img: "assets/stores/pichau.png",
+      lightBg: true,
     },
     terabyte: {
       id: "terabyte",
       label: "Terabyte",
       accent: "#F97316",
-      svg:
-        '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">' +
-        '<rect width="24" height="24" rx="5.5" fill="#F97316"/>' +
-        '<path d="M0 15L9 24H5.5A5.5 5.5 0 0 1 0 18.5V15Z" fill="#EA580C"/>' +
-        '<path d="M5.6 5.8H18.4V8.9H13.7V18.8H10.3V8.9H5.6V5.8Z" fill="#FFFFFF"/>' +
-        "</svg>",
+      img: "assets/stores/terabyte.png",
+      lightBg: true,
     },
     magalu: {
       id: "magalu",
       label: "Magalu",
       accent: "#0086FF",
-      svg:
-        '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" focusable="false">' +
-        '<rect width="24" height="24" rx="5.5" fill="#0086FF"/>' +
-        '<path d="M5.2 18.2V6.2H8.4L12 12.1L15.6 6.2H18.8V18.2H15.8V11.2L12.7 16.2H11.3L8.2 11.2V18.2H5.2Z" fill="#FFFFFF"/>' +
-        "</svg>",
+      img: "assets/stores/magalu.png",
+    },
+    livrariascuritiba: {
+      id: "livrariascuritiba",
+      label: "Livrarias Curitiba",
+      accent: "#0284C7",
+      img: "assets/stores/livrariascuritiba.png",
+      lightBg: true,
+    },
+    mundosinfinitos: {
+      id: "mundosinfinitos",
+      label: "Mundos Infinitos",
+      accent: "#38BDF8",
+      img: "assets/stores/mundosinfinitos.png",
     },
     bookstore: {
       id: "bookstore",
@@ -438,10 +410,13 @@
       if (text.includes("magalu") || text.includes("magazine luiza")) return STORE_BRANDS.magalu;
       if (text.includes("amazon")) return STORE_BRANDS.amazon;
       if (text.includes("aliexpress") || text.includes("ali express")) return STORE_BRANDS.aliexpress;
+      if (text.includes("livrarias curitiba") || text.includes("livraria curitiba")) {
+        return STORE_BRANDS.livrariascuritiba;
+      }
+      if (text.includes("mundos infinitos")) {
+        return STORE_BRANDS.mundosinfinitos;
+      }
       if (
-        text.includes("livrarias curitiba") ||
-        text.includes("livraria curitiba") ||
-        text.includes("mundos infinitos") ||
         text.includes("leitura") ||
         text.includes("panini") ||
         text.includes("newpop") ||
@@ -478,18 +453,27 @@
     return STORE_BRANDS.generic;
   }
 
+  function renderBrandMarkInner(brand) {
+    if (brand.img) {
+      return `<img class="dd-store-logo-img" src="${escapeHtml(assetPrefix + brand.img)}" alt="" width="20" height="20" loading="lazy" decoding="async" />`;
+    }
+    return brand.svg || "";
+  }
+
   function renderStoreLogo(storeName, source = "", size = "sm") {
     const meta = getStoreBrandMeta(storeName, source);
     const sz = size === "xs" || size === "md" ? size : "sm";
+    const mainLight = meta.lightBg ? " is-light-bg" : "";
     if (meta.subBrand) {
+      const subLight = meta.subBrand.lightBg ? " is-light-bg" : "";
       return (
         `<span class="dd-store-logo-dual is-${sz}" aria-hidden="true">` +
-        `<span class="dd-store-logo is-${sz} brand-${meta.id}">${meta.svg}</span>` +
-        `<span class="dd-store-logo is-${sz} brand-${meta.subBrand.id} is-sub">${meta.subBrand.svg}</span>` +
+        `<span class="dd-store-logo is-${sz} brand-${meta.id}${mainLight}">${renderBrandMarkInner(meta)}</span>` +
+        `<span class="dd-store-logo is-${sz} brand-${meta.subBrand.id}${subLight} is-sub">${renderBrandMarkInner(meta.subBrand)}</span>` +
         `</span>`
       );
     }
-    return `<span class="dd-store-logo is-${sz} brand-${meta.id}" aria-hidden="true">${meta.svg}</span>`;
+    return `<span class="dd-store-logo is-${sz} brand-${meta.id}${mainLight}" aria-hidden="true">${renderBrandMarkInner(meta)}</span>`;
   }
 
   const toastEl = document.getElementById("dd-toast");
@@ -4068,7 +4052,7 @@
 
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register(`${assetPrefix}sw.js?v=20`).catch(() => {});
+      navigator.serviceWorker.register(`${assetPrefix}sw.js?v=21`).catch(() => {});
     });
   }
 
