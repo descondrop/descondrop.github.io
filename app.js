@@ -1760,6 +1760,46 @@
     `;
   }
 
+  function getCouponScopeBadge(c) {
+    const t = normalizeText(`${c?.code || ""} ${c?.title || ""}`);
+    if (/\b(vga|placa de video|gpu)\b/.test(t)) return { label: "🎮 Placas de Vídeo", isList: true };
+    if (/\b(periferico|perifericos|peri\d+)\b/.test(t)) return { label: "⌨️ Periféricos", isList: true };
+    if (/\bmonitor\b/.test(t)) return { label: "🖥️ Monitor", isList: true };
+    if (/\bhyperx\b/.test(t)) return { label: "🎧 Marca HyperX", isList: true };
+    if (/\belgato\b/.test(t)) return { label: "🎥 Marca Elgato", isList: true };
+    if (/\bedifier\b/.test(t)) return { label: "🔊 Marca Edifier", isList: true };
+    if (/\bjbl\b/.test(t)) return { label: "🔊 Marca JBL", isList: true };
+    if (/\basrock\b/.test(t)) return { label: "🔧 Marca ASRock", isList: true };
+    if (/\bajazz\b/.test(t)) return { label: "⌨️ Marca Ajazz", isList: true };
+    if (/\b(playninja|sacy)\b/.test(t)) return { label: "🔥 Linha Parceira", isList: true };
+    if (t.includes("selecionad") || t.includes("campanha") || t.includes("promocao")) {
+      return { label: "📋 Lista da campanha", isList: true };
+    }
+    return { label: "⚡ Oferta oficial", isList: false };
+  }
+
+  function rankCouponsList(list) {
+    return [...list].sort((a, b) => {
+      const score = (c) => {
+        const t = normalizeText(c?.title || "");
+        const code = normalizeText(c?.code || "");
+        let s = 0;
+        if (normalizeText(c?.store || "").includes("kabum")) s += 30;
+        if (t.includes("10% off") && !t.includes("selecionad")) s += 44;
+        else if (t.includes("150 off") || t.includes("100 de desconto")) s += 38;
+        else if (t.includes("25% off")) s += 34;
+        else if (t.includes("15% off")) s += 32;
+        else if (t.includes("10% off")) s += 28;
+        else if (t.includes("8%")) s += 24;
+        else if (t.includes("5%")) s += 14;
+        if (code === "energia10" || code === "zafadinho10" || code === "play150" || code === "vga8" || code === "peri10") s += 18;
+        if (t.includes("monitor") && t.includes("husky")) s -= 8;
+        return s;
+      };
+      return score(b) - score(a);
+    });
+  }
+
   function buildCouponCardHtml(c, idx) {
     const expStr = formatCouponExpiry(c.expires_at);
     const src = String(c.source || "").toLowerCase();
@@ -1770,6 +1810,8 @@
     const officialMark = isOfficialCoupon
       ? `<span class="official-store-tag" title="Cupom de Loja Oficial">✓ Oficial</span>`
       : "";
+    const scope = getCouponScopeBadge(c);
+    const btnLabel = scope.isList ? "Copiar e abrir lista ↗" : "Copiar e ir ↗";
     const safeCouponUrl = safeHttpUrl(c.affiliate_url, "");
     const staggerMs = Math.min(idx, 7) * 35;
     return `
@@ -1778,11 +1820,14 @@
           <span class="coupon-store">🏪 ${escapeHtml(c.store)}${officialMark}</span>
           <span class="coupon-exp">${escapeHtml(expStr)}</span>
         </div>
+        <div class="coupon-scope-row">
+          <span class="coupon-scope-pill">${escapeHtml(scope.label)}</span>
+        </div>
         <h3 class="coupon-title">${escapeHtml(c.title)}</h3>
         <div class="coupon-code-row">
           <code class="coupon-code">${escapeHtml(c.code)}</code>
           <button type="button" class="btn btn-primary btn-sm btn-copy-go" data-copy="${escapeHtml(c.code)}" data-url="${escapeHtml(safeCouponUrl)}">
-            Copiar e ir ↗
+            ${btnLabel}
           </button>
         </div>
       </article>
@@ -1910,25 +1955,7 @@
         moreLink.textContent = `Ver todos (${list.length}) →`;
       }
 
-      // Prioriza cupons amplos de alto impacto (10% OFF, R$ 150 OFF, periféricos/hardware) no topo da home
-      const scored = [...list].sort((a, b) => {
-        const rank = (c) => {
-          const t = normalizeText(c.title);
-          const code = normalizeText(c.code);
-          let s = 0;
-          if (normalizeText(c.store).includes("kabum")) s += 30;
-          if (t.includes("10% off") && !t.includes("selecionad")) s += 40;
-          else if (t.includes("150 off") || t.includes("100 de desconto")) s += 34;
-          else if (t.includes("10% off")) s += 26;
-          else if (t.includes("8%")) s += 20;
-          else if (t.includes("5%")) s += 12;
-          if (code === "energia10" || code === "zafadinho10" || code === "play150") s += 15;
-          if (t.includes("monitor") && t.includes("husky")) s -= 8;
-          return s;
-        };
-        return rank(b) - rank(a);
-      });
-
+      const scored = rankCouponsList(list);
       const topCoupons = scored.slice(0, 5);
       railEl.innerHTML = topCoupons
         .map((c) => {
@@ -1965,7 +1992,7 @@
           e.preventDefault();
           const meta = extractTrackMeta(go);
           sendTrackEvent("coupon_copy", { ...meta, coupon_code: go.dataset.copy });
-          copyText(go.dataset.copy, `✓ Cupom ${go.dataset.copy} copiado! Abrindo loja oficial...`, go);
+          copyText(go.dataset.copy, `✓ Cupom ${go.dataset.copy} copiado! Finalize na aba oficial da loja que abriu.`, go);
           const safeGoUrl = safeHttpUrl(go.dataset.url);
           if (safeGoUrl) {
             trackOutboundConversion(meta);
@@ -2030,7 +2057,8 @@
       const endpoint = qs.toString() ? `/api/coupons?${qs.toString()}` : "/api/coupons";
       const data = await apiFetchJson(endpoint, activeAbortController.signal);
       if (seq !== requestSeq) return;
-      const list = Array.isArray(data.coupons) ? data.coupons : [];
+      const rawList = Array.isArray(data.coupons) ? data.coupons : [];
+      const list = rankCouponsList(rawList);
       if (!list.length) {
         if (subtitleEl) subtitleEl.textContent = "Nenhum cupom ativo no momento.";
         resultsEl.innerHTML = `<div class="empty-state"><p>Nenhum cupom ativo agora.</p></div>${buildInlineRetentionBannerHtml("coupons")}`;
@@ -2038,7 +2066,7 @@
       }
       if (subtitleEl) {
         subtitleEl.textContent = initialCouponStore
-          ? `${list.length} cupons verificados ativos (clique pra copiar e abrir a loja)`
+          ? `${list.length} cupons verificados ativos (clique pra copiar e abrir a lista oficial)`
           : `${list.length} cupons verificados ativos em lojas oficiais (clique pra copiar e abrir)`;
       }
       resultsEl.innerHTML =
@@ -3481,7 +3509,7 @@
     if (go) {
       const meta = extractTrackMeta(go);
       sendTrackEvent("coupon_copy", { ...meta, coupon_code: go.dataset.copy });
-      copyText(go.dataset.copy, `✓ Cupom ${go.dataset.copy} copiado! Abrindo loja oficial...`, go);
+      copyText(go.dataset.copy, `✓ Cupom ${go.dataset.copy} copiado! Finalize na aba oficial da loja que abriu.`, go);
       const safeGoUrl = safeHttpUrl(go.dataset.url);
       if (safeGoUrl) {
         trackOutboundConversion(meta);
@@ -3773,7 +3801,7 @@
 
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register(`${assetPrefix}sw.js?v=18`).catch(() => {});
+      navigator.serviceWorker.register(`${assetPrefix}sw.js?v=19`).catch(() => {});
     });
   }
 
