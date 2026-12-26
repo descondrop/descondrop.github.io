@@ -1122,6 +1122,26 @@ input[type="number"] {
   border-color: var(--telegram);
 }
 
+.btn-instagram {
+  background: linear-gradient(135deg, rgba(244, 114, 182, 0.14), rgba(251, 146, 60, 0.12));
+  border-color: rgba(244, 114, 182, 0.36);
+  color: #f9a8d4;
+}
+
+.btn-instagram:hover {
+  background: linear-gradient(135deg, rgba(244, 114, 182, 0.24), rgba(251, 146, 60, 0.2));
+  border-color: #f472b6;
+  color: #fbcfe8;
+}
+
+.btn-instagram .ig-ico {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  display: inline-block;
+  vertical-align: -2px;
+}
+
 .btn-install {
   background: rgba(132, 204, 22, 0.12);
   border-color: rgba(132, 204, 22, 0.36);

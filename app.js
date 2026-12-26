@@ -3828,8 +3828,21 @@
         return saveSessionChannel("google_ads");
       }
       const ref = (document.referrer || "").toLowerCase();
+      const ua = (navigator.userAgent || "").toLowerCase();
       if (utmSource.includes("telegram") || ref.includes("t.me/") || ref.includes("telegram")) {
         return saveSessionChannel("telegram");
+      }
+      if (
+        utmSource.includes("instagram") ||
+        utmSource === "ig" ||
+        ref.includes("instagram.com") ||
+        ref.includes("l.instagram.com") ||
+        ua.includes("instagram")
+      ) {
+        return saveSessionChannel("instagram");
+      }
+      if (utmSource.includes("whatsapp") || utmSource === "wpp" || ref.includes("wa.me") || ref.includes("whatsapp")) {
+        return saveSessionChannel("whatsapp");
       }
       if (
         ref.includes("google.") ||

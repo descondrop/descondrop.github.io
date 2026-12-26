@@ -1,4 +1,4 @@
-const CACHE_NAME = "descondrop-pwa-v26";
+const CACHE_NAME = "descondrop-pwa-v27";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
@@ -7,6 +7,7 @@ const PRECACHE_URLS = [
   "./cupons/kabum.html",
   "./ofertas/aliexpress-brasil.html",
   "./ofertas/shopee.html",
+  "./ig/",
   "./privacidade.html",
   "./categorias/pc-gamer.html",
   "./categorias/placas-de-video.html",
@@ -16,8 +17,8 @@ const PRECACHE_URLS = [
   "./categorias/ssds-e-memorias.html",
   "./categorias/mangas.html",
   "./categorias/mangas-seinen-e-classicos.html",
-  "./styles.css?v=24",
-  "./app.js?v=24",
+  "./styles.css?v=25",
+  "./app.js?v=25",
   "./manifest.webmanifest",
   "./assets/favicon.png",
   "./assets/icon128.png",
