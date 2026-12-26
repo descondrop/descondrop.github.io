@@ -994,10 +994,31 @@
     }
   }
 
-  // URL State Synchronization
+  // URL State Synchronization (preserva 100% dos parâmetros de atribuição do Google Ads / UTMs)
+  const PRESERVED_TRACKING_PARAMS = [
+    "gclid",
+    "gbraid",
+    "wbraid",
+    "gad_source",
+    "gad_campaignid",
+    "gclsrc",
+    "utm_source",
+    "utm_medium",
+    "utm_campaign",
+    "utm_term",
+    "utm_content",
+    "fbclid",
+    "msclkid",
+  ];
+
   function syncUrlState() {
     if (!window.history || typeof window.history.replaceState !== "function") return;
+    const currentParams = new URLSearchParams(window.location.search);
     const params = new URLSearchParams();
+    for (const key of PRESERVED_TRACKING_PARAMS) {
+      const val = currentParams.get(key);
+      if (val) params.set(key, val);
+    }
     if (loopbackApiParam) params.set("api", loopbackApiParam);
     if (state.query) params.set("q", state.query);
     if (state.category !== baseCategory) params.set("cat", state.category);
@@ -1014,6 +1035,8 @@
 
     const qs = params.toString();
     const nextUrl = `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash || ""}`;
+    const currentUrl = `${window.location.pathname}${window.location.search || ""}${window.location.hash || ""}`;
+    if (nextUrl === currentUrl) return;
     try {
       window.history.replaceState(null, "", nextUrl);
     } catch (_err) {
@@ -2053,6 +2076,12 @@
     return { label: "⚡ Oferta oficial", isList: false };
   }
 
+  const KABUM_DIRECT_AWIN_OFFERS_URL =
+    "https://www.awin1.com/cread.php?awinmid=17729&awinaffid=3184066&ued=https%3A%2F%2Fwww.kabum.com.br%2Fpromocao%2Fofertasdodia";
+
+  let cachedCouponsList = [];
+  let activeCouponFilter = "all";
+
   function rankCouponsList(list) {
     return [...list].sort((a, b) => {
       const score = (c) => {
@@ -2060,19 +2089,101 @@
         const code = normalizeText(c?.code || "");
         let s = 0;
         if (normalizeText(c?.store || "").includes("kabum")) s += 30;
+        // Prioriza cupons amplos (não restritos a 1 modelo ou marca de nicho) mesmo quando códigos mudam
+        const isBroad =
+          !t.includes("selecionad") &&
+          !t.includes("husky") &&
+          !t.includes("elgato") &&
+          !t.includes("sacy") &&
+          !t.includes("playninja") &&
+          !t.includes("jbl") &&
+          !t.includes("hyperx") &&
+          !t.includes("asrock");
+        if (isBroad) s += 26;
         if (t.includes("10% off") && !t.includes("selecionad")) s += 44;
         else if (t.includes("150 off") || t.includes("100 de desconto")) s += 38;
-        else if (t.includes("25% off")) s += 34;
+        else if (t.includes("25% off")) s += 30;
         else if (t.includes("15% off")) s += 32;
         else if (t.includes("10% off")) s += 28;
-        else if (t.includes("8%")) s += 24;
-        else if (t.includes("5%")) s += 14;
-        if (code === "energia10" || code === "zafadinho10" || code === "play150" || code === "vga8" || code === "peri10") s += 18;
-        if (t.includes("monitor") && t.includes("husky")) s -= 8;
+        else if (t.includes("8%")) s += 26;
+        else if (t.includes("5%")) s += 16;
+        if (t.includes("placa de video") || t.includes("vga") || t.includes("periferico") || t.includes("hardware")) s += 12;
+        if (code === "energia10" || code === "zafadinho10" || code === "play150" || code === "vga8" || code === "peri10" || code === "insanos") s += 14;
+        if (t.includes("monitor") && t.includes("husky")) s -= 10;
         return s;
       };
       return score(b) - score(a);
     });
+  }
+
+  function matchesCouponFilter(c, filterKey) {
+    if (!filterKey || filterKey === "all") return true;
+    const t = normalizeText(`${c?.title || ""} ${c?.code || ""}`);
+    if (filterKey === "top") {
+      return (
+        !t.includes("husky") &&
+        (t.includes("10% off") || t.includes("5% off") || t.includes("150 off") || t.includes("vga") || t.includes("peri"))
+      );
+    }
+    if (filterKey === "hardware") {
+      return (
+        t.includes("vga") ||
+        t.includes("placa") ||
+        t.includes("asrock") ||
+        t.includes("hardware") ||
+        t.includes("processador") ||
+        t.includes("ssd") ||
+        t.includes("fonte")
+      );
+    }
+    if (filterKey === "peripherals") {
+      return (
+        t.includes("peri") ||
+        t.includes("hyperx") ||
+        t.includes("jbl") ||
+        t.includes("teclado") ||
+        t.includes("mouse") ||
+        t.includes("headset") ||
+        t.includes("fone") ||
+        t.includes("audio") ||
+        t.includes("elgato")
+      );
+    }
+    if (filterKey === "monitors") {
+      return t.includes("monitor") || t.includes("husky") || t.includes("oled") || t.includes("tv") || t.includes("tela");
+    }
+    if (filterKey === "brands") {
+      return (
+        t.includes("jbl") ||
+        t.includes("hyperx") ||
+        t.includes("asrock") ||
+        t.includes("husky") ||
+        t.includes("playninja") ||
+        t.includes("sacy") ||
+        t.includes("elgato")
+      );
+    }
+    return true;
+  }
+
+  function buildKabumDirectFallbackCardHtml() {
+    const safeUrl = safeHttpUrl(KABUM_DIRECT_AWIN_OFFERS_URL, "");
+    if (!safeUrl) return "";
+    return `
+      <article class="coupon-card kabum-direct-fallback-card" data-source="awin" data-track-store="KaBuM!" data-track-title="Ofertas do Dia KaBuM! com Desconto no Pix">
+        <div class="coupon-top">
+          <span class="coupon-store">${renderStoreLogo("KaBuM!", "awin", "md")}<span class="coupon-store-name">KaBuM!</span><span class="official-store-tag">⚡ Pix &amp; Ofertas</span></span>
+          <span class="coupon-exp">Ativo hoje</span>
+        </div>
+        <h3 class="coupon-title">Não achou cupom pro seu item? Ative até 15% OFF direto no Pix nas Ofertas do Dia</h3>
+        <div class="coupon-code-row">
+          <span class="coupon-direct-note">Válido p/ hardware, notebooks e 1ª compra</span>
+          <a class="btn btn-primary btn-sm" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" data-outbound="1" data-track-store="KaBuM!" data-track-provider="awin" data-track-title="Ofertas do Dia KaBuM! com Desconto no Pix">
+            Ativar Desconto no Pix ↗
+          </a>
+        </div>
+      </article>
+    `;
   }
 
   function buildCouponCardHtml(c, idx) {
@@ -2086,16 +2197,20 @@
       ? `<span class="official-store-tag" title="Cupom de Loja Oficial">✓ Oficial</span>`
       : "";
     const scope = getCouponScopeBadge(c);
-    const btnLabel = scope.isList ? "Copiar e abrir lista ↗" : "Copiar e ir ↗";
+    const offBadge = extractShortCouponBadge(c.title);
+    const hotBadge = idx === 0 ? `<span class="coupon-hot-badge">🔥 Mais usado hoje</span>` : "";
+    const btnLabel = scope.isList ? "Copiar e abrir lista ↗" : "Copiar e ativar ↗";
     const safeCouponUrl = safeHttpUrl(c.affiliate_url, "");
     const staggerMs = Math.min(idx, 7) * 35;
     return `
-      <article class="coupon-card" data-source="${escapeHtml(src)}" data-track-store="${escapeHtml(c.store || "")}" data-track-title="${escapeHtml(c.title || "")}" style="--stagger:${staggerMs}ms">
+      <article class="coupon-card${idx === 0 ? " is-featured-coupon" : ""}" data-source="${escapeHtml(src)}" data-track-store="${escapeHtml(c.store || "")}" data-track-title="${escapeHtml(c.title || "")}" style="--stagger:${staggerMs}ms">
         <div class="coupon-top">
           <span class="coupon-store">${renderStoreLogo(c.store, c.source, "md")}<span class="coupon-store-name">${escapeHtml(c.store)}</span>${officialMark}</span>
           <span class="coupon-exp">${escapeHtml(expStr)}</span>
         </div>
         <div class="coupon-scope-row">
+          <span class="coupon-off-pill">${escapeHtml(offBadge)}</span>
+          ${hotBadge}
           <span class="coupon-scope-pill">${escapeHtml(scope.label)}</span>
         </div>
         <h3 class="coupon-title">${escapeHtml(c.title)}</h3>
@@ -2107,6 +2222,29 @@
         </div>
       </article>
     `;
+  }
+
+  function renderCouponsGrid() {
+    if (!resultsEl) return;
+    const filtered = cachedCouponsList.filter((c) => matchesCouponFilter(c, activeCouponFilter));
+    const listToShow = filtered.length ? filtered : cachedCouponsList;
+    if (subtitleEl) {
+      subtitleEl.textContent = initialCouponStore
+        ? `${listToShow.length} cupons verificados ativos (clique pra copiar e abrir a lista oficial)`
+        : `${listToShow.length} cupons verificados ativos em lojas oficiais (clique pra copiar e abrir)`;
+    }
+    if (counterEl && (state.category === "coupons" || baseCategory === "coupons")) {
+      counterEl.textContent = `${cachedCouponsList.length} cupons ativos`;
+    }
+    const cardsHtml = listToShow.map((c, i) => buildCouponCardHtml(c, i));
+    if (initialCouponStore === "kabum") {
+      const fallbackHtml = buildKabumDirectFallbackCardHtml();
+      if (fallbackHtml) {
+        const insertAt = Math.min(3, cardsHtml.length);
+        cardsHtml.splice(insertAt, 0, fallbackHtml);
+      }
+    }
+    resultsEl.innerHTML = cardsHtml.join("") + buildInlineRetentionBannerHtml("coupons");
   }
 
   function renderAmazonCompanion() {
@@ -2179,10 +2317,16 @@
       statusTextEl.textContent = `${displayOffers.toLocaleString("pt-BR")} drops`;
     }
     if (counterEl && displayOffers > 0) {
-      counterEl.textContent =
-        displayCoupons > 0
-          ? `${displayOffers.toLocaleString("pt-BR")} ofertas · ${displayCoupons} cupons`
-          : `${displayOffers.toLocaleString("pt-BR")} ofertas`;
+      if (state.category === "coupons" || baseCategory === "coupons") {
+        if (displayCoupons > 0) {
+          counterEl.textContent = `${displayCoupons} cupons ativos`;
+        }
+      } else {
+        counterEl.textContent =
+          displayCoupons > 0
+            ? `${displayOffers.toLocaleString("pt-BR")} ofertas · ${displayCoupons} cupons`
+            : `${displayOffers.toLocaleString("pt-BR")} ofertas`;
+      }
     }
   }
 
@@ -2334,19 +2478,26 @@
       if (seq !== requestSeq) return;
       const rawList = Array.isArray(data.coupons) ? data.coupons : [];
       const list = rankCouponsList(rawList);
+      cachedCouponsList = list;
       if (!list.length) {
         if (subtitleEl) subtitleEl.textContent = "Nenhum cupom ativo no momento.";
         resultsEl.innerHTML = `<div class="empty-state"><p>Nenhum cupom ativo agora.</p></div>${buildInlineRetentionBannerHtml("coupons")}`;
         return;
       }
-      if (subtitleEl) {
-        subtitleEl.textContent = initialCouponStore
-          ? `${list.length} cupons verificados ativos (clique pra copiar e abrir a lista oficial)`
-          : `${list.length} cupons verificados ativos em lojas oficiais (clique pra copiar e abrir)`;
+      const couponFilterWrap = document.getElementById("coupon-filter-chips");
+      if (couponFilterWrap && !couponFilterWrap.dataset.bound) {
+        couponFilterWrap.dataset.bound = "1";
+        couponFilterWrap.addEventListener("click", (ev) => {
+          const btn = ev.target.closest("[data-coupon-filter]");
+          if (!btn) return;
+          activeCouponFilter = btn.dataset.couponFilter || "all";
+          couponFilterWrap.querySelectorAll("[data-coupon-filter]").forEach((el) => {
+            el.classList.toggle("active", el === btn);
+          });
+          renderCouponsGrid();
+        });
       }
-      resultsEl.innerHTML =
-        list.map((c, i) => buildCouponCardHtml(c, i)).join("") +
-        buildInlineRetentionBannerHtml("coupons");
+      renderCouponsGrid();
     } catch (err) {
       if (err && err.name === "AbortError") return;
       if (subtitleEl) subtitleEl.textContent = "Erro ao carregar cupons.";
@@ -3657,6 +3808,14 @@
       const qs = new URLSearchParams(window.location.search);
       const utmSource = (qs.get("utm_source") || "").toLowerCase();
       const utmMedium = (qs.get("utm_medium") || "").toLowerCase();
+      const saveSessionChannel = (ch) => {
+        try {
+          if (ch && ch !== "direct") window.sessionStorage.setItem("dd_traffic_channel", ch);
+        } catch (_err) {
+          // ignore storage quota/privacy mode
+        }
+        return ch;
+      };
       if (
         qs.has("gclid") ||
         qs.has("gad_source") ||
@@ -3666,11 +3825,11 @@
         utmMedium === "paid" ||
         utmSource === "google_ads"
       ) {
-        return "google_ads";
+        return saveSessionChannel("google_ads");
       }
       const ref = (document.referrer || "").toLowerCase();
       if (utmSource.includes("telegram") || ref.includes("t.me/") || ref.includes("telegram")) {
-        return "telegram";
+        return saveSessionChannel("telegram");
       }
       if (
         ref.includes("google.") ||
@@ -3679,7 +3838,14 @@
         ref.includes("search.yahoo.") ||
         ref.includes("ecosia.org")
       ) {
-        return "organic";
+        return saveSessionChannel("organic");
+      }
+      // Preserva o canal da sessão (ex.: visitante do Google Ads que navega entre páginas internas)
+      try {
+        const stored = window.sessionStorage.getItem("dd_traffic_channel");
+        if (stored && stored !== "direct") return stored;
+      } catch (_err) {
+        // ignore
       }
       if (!ref) return "direct";
       try {
@@ -3690,7 +3856,7 @@
       } catch (_err) {
         return "direct";
       }
-      return "referral";
+      return saveSessionChannel("referral");
     } catch (_err) {
       return "direct";
     }
@@ -3755,6 +3921,17 @@
   }
 
   let lastConversionAt = 0;
+  function computeOutboundConversionValue(meta = {}) {
+    const p = Number(meta?.price);
+    if (Number.isFinite(p) && p > 0) {
+      if (p >= 500) return 3.0;
+      if (p >= 250) return 1.5;
+      if (p < 120) return 0.25;
+      return 1.0;
+    }
+    return 1.0;
+  }
+
   function trackOutboundConversion(meta = {}) {
     const now = Date.now();
     if (now - lastConversionAt < 400) return;
@@ -3764,7 +3941,7 @@
       try {
         window.gtag("event", "conversion", {
           send_to: GOOGLE_ADS_OUTBOUND_SEND_TO,
-          value: 1.0,
+          value: computeOutboundConversionValue(meta),
           currency: "BRL",
           transport_type: "beacon",
         });

@@ -2010,6 +2010,60 @@ input[type="number"] {
   color: var(--amber-bright);
 }
 
+.coupon-howto-bottom {
+  margin-top: 16px;
+  margin-bottom: 0;
+}
+
+.coupon-off-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  background: rgba(132, 204, 22, 0.18);
+  color: var(--lime-bright);
+  border: 1px solid rgba(132, 204, 22, 0.42);
+}
+
+.coupon-hot-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  background: rgba(245, 158, 11, 0.22);
+  color: var(--amber-bright);
+  border: 1px solid rgba(245, 158, 11, 0.48);
+}
+
+.coupon-card.is-featured-coupon {
+  border-color: rgba(132, 204, 22, 0.56);
+  box-shadow: 0 0 0 1px rgba(132, 204, 22, 0.2), 0 12px 26px rgba(0, 0, 0, 0.34);
+}
+
+.kabum-direct-fallback-card {
+  background: linear-gradient(155deg, rgba(132, 204, 22, 0.14), var(--surface-1) 64%);
+  border-color: rgba(132, 204, 22, 0.38);
+}
+
+.coupon-direct-note {
+  font-size: 0.74rem;
+  color: var(--text-soft);
+  font-weight: 600;
+}
+
+.coupon-filter-chips {
+  margin-bottom: 12px;
+}
+
+.hide-on-store-lp {
+  display: none !important;
+}
+
 .coupon-scope-row {
   margin: 2px 0 4px;
 }
@@ -4889,6 +4943,109 @@ footer {
 
   .cat-hero-card {
     padding: 18px 16px;
+  }
+
+  /* Mobile-first above-the-fold CRO for high-intent Landing Pages (KaBuM!, Shopee BR, AliExpress BR) */
+  .page-lp-compact .ticker-strip,
+  .page-lp-compact .breadcrumbs,
+  .page-lp-compact .cat-hero-card > p,
+  .page-lp-compact .hide-mobile-cta {
+    display: none !important;
+  }
+
+  .page-lp-compact .cat-hero {
+    padding: 8px 0 6px;
+  }
+
+  .page-lp-compact .cat-hero-card {
+    padding: 11px 13px;
+    border-radius: 14px;
+  }
+
+  .page-lp-compact .store-hero-eyebrow {
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+
+  .page-lp-compact .store-hero-logo {
+    width: 30px;
+    height: 30px;
+    padding: 3px;
+    border-radius: 8px;
+  }
+
+  .page-lp-compact .store-hero-logo img {
+    width: 24px;
+    height: 24px;
+  }
+
+  .page-lp-compact .store-hero-br-pill {
+    font-size: 0.7rem;
+    padding: 4px 9px;
+  }
+
+  .page-lp-compact .cat-hero-card h1 {
+    font-size: 1.2rem;
+    line-height: 1.2;
+    margin: 0 0 8px;
+  }
+
+  .page-lp-compact .cat-siblings {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 6px;
+    margin-top: 0;
+    padding-bottom: 2px;
+  }
+
+  .page-lp-compact .cat-siblings::-webkit-scrollbar {
+    display: none;
+  }
+
+  .page-lp-compact .cat-siblings a {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    padding: 5px 10px;
+    font-size: 0.74rem;
+  }
+
+  .page-lp-compact .radar-section {
+    padding-top: 4px;
+  }
+
+  .page-lp-compact .mobile-search-bar {
+    margin-bottom: 8px;
+  }
+
+  .page-lp-compact .feed-bar {
+    padding: 9px 11px;
+    gap: 7px;
+    margin-bottom: 8px;
+  }
+
+  .page-lp-compact .feed-heading {
+    font-size: 0.96rem;
+  }
+
+  .page-lp-compact .feed-sub {
+    font-size: 0.75rem;
+  }
+
+  .page-lp-compact .quick-chips {
+    margin-bottom: 8px;
+  }
+
+  .page-lp-compact .coupon-card {
+    padding: 13px 14px;
+    gap: 8px;
+    border-radius: 15px;
+  }
+
+  .page-lp-compact .coupon-title {
+    font-size: 0.9rem;
+    line-height: 1.32;
   }
 
   .legal-wrap {
