@@ -2389,6 +2389,68 @@ input[type="number"] {
     var(--surface-1);
 }
 
+.cat-hero-card.theme-aliexpress {
+  background:
+    radial-gradient(circle at 92% 10%, rgba(255, 71, 71, 0.16), transparent 46%),
+    radial-gradient(circle at 12% 100%, rgba(132, 204, 22, 0.12), transparent 46%),
+    var(--surface-1);
+}
+
+.cat-hero-card.theme-shopee {
+  background:
+    radial-gradient(circle at 92% 10%, rgba(238, 77, 45, 0.17), transparent 46%),
+    radial-gradient(circle at 12% 100%, rgba(245, 158, 11, 0.12), transparent 46%),
+    var(--surface-1);
+}
+
+.store-hero-eyebrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.store-hero-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  overflow: hidden;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.36);
+}
+
+.store-hero-logo img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.store-hero-br-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--lime-bright);
+  background: rgba(132, 204, 22, 0.13);
+  border: 1px solid rgba(163, 230, 53, 0.36);
+}
+
+.hub-title-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .breadcrumbs {
   display: flex;
   flex-wrap: wrap;
@@ -2424,6 +2486,9 @@ input[type="number"] {
 }
 
 .cat-siblings a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-size: 0.78rem;
   font-weight: 600;
   padding: 5px 11px;

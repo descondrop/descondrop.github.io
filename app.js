@@ -95,14 +95,37 @@
   const VALID_SORTS = new Set(SORT_OPTIONS.map((s) => s.id));
 
   const bodyDataset = document.body?.dataset || {};
-  const assetPrefix = bodyDataset.assetPrefix || "";
+  const inferredAssetPrefix = /(?:^|\/)(?:categorias|cupons|ofertas)\//i.test(
+    window.location.pathname || ""
+  )
+    ? "../"
+    : "";
+  const assetPrefix =
+    typeof bodyDataset.assetPrefix === "string" && bodyDataset.assetPrefix !== ""
+      ? bodyDataset.assetPrefix
+      : inferredAssetPrefix;
   const initialCouponStore = String(bodyDataset.couponStore || "").trim();
   const skipBootFeed = bodyDataset.noBootFeed === "1";
-  const baseCategory = VALID_CATEGORIES.has(bodyDataset.initialCat)
-    ? bodyDataset.initialCat
-    : "all";
+  const rawInitialCat = String(
+    bodyDataset.initialCat || bodyDataset.initialCategory || ""
+  )
+    .trim()
+    .toLowerCase();
+  const baseCategory = VALID_CATEGORIES.has(rawInitialCat) ? rawInitialCat : "all";
   const baseNiche = VALID_NICHES.has(bodyDataset.initialNiche)
     ? bodyDataset.initialNiche
+    : "all";
+  const rawInitialProvider = String(bodyDataset.initialProvider || "")
+    .trim()
+    .toLowerCase();
+  const baseProvider = VALID_PROVIDERS.has(rawInitialProvider)
+    ? rawInitialProvider
+    : "all";
+  const rawInitialOrigin = String(bodyDataset.initialOrigin || "")
+    .trim()
+    .toLowerCase();
+  const baseOrigin = VALID_ORIGINS.has(rawInitialOrigin)
+    ? rawInitialOrigin
     : "all";
   const fallbackIconUrl = `${assetPrefix}assets/icon128.png`;
 
@@ -137,9 +160,9 @@
   const state = {
     category: baseCategory,
     niche: baseNiche,
-    provider: "all",
+    provider: baseProvider,
     store: "",
-    origin: "all",
+    origin: baseOrigin,
     minPrice: "",
     maxPrice: "",
     minDiscount: "",
@@ -979,9 +1002,9 @@
     if (state.query) params.set("q", state.query);
     if (state.category !== baseCategory) params.set("cat", state.category);
     if (state.niche !== baseNiche && state.category !== "coupons") params.set("niche", state.niche);
-    if (state.provider !== "all" && state.category !== "coupons") params.set("provider", state.provider);
+    if (state.provider !== baseProvider && state.category !== "coupons") params.set("provider", state.provider);
     if (state.store && state.category !== "coupons") params.set("store", state.store);
-    if (state.origin !== "all" && state.category !== "coupons") params.set("origin", state.origin);
+    if (state.origin !== baseOrigin && state.category !== "coupons") params.set("origin", state.origin);
     if (state.minPrice && state.category !== "coupons") params.set("min_price", state.minPrice);
     if (state.maxPrice && state.category !== "coupons") params.set("max_price", state.maxPrice);
     if (state.minDiscount && state.category !== "coupons") params.set("min_discount", state.minDiscount);
@@ -1025,13 +1048,17 @@
         iconHtml: renderStoreLogo(PLATFORM_MAP[activePlatId].store, "awin", "xs"),
       });
     } else {
-      if (state.provider !== "all") {
-        const provLabel = PROVIDER_LABELS[state.provider] || state.provider;
-        const provIcon =
-          state.provider === "lomadee"
-            ? renderBrFlagSvg("dd-flag-br is-xs")
-            : renderStoreLogo(provLabel, state.provider, "xs");
-        chips.push({ key: "provider", label: provLabel, iconHtml: provIcon });
+      if (state.provider !== baseProvider) {
+        if (state.provider === "all") {
+          chips.push({ key: "provider", label: "Todas as plataformas" });
+        } else {
+          const provLabel = PROVIDER_LABELS[state.provider] || state.provider;
+          const provIcon =
+            state.provider === "lomadee"
+              ? renderBrFlagSvg("dd-flag-br is-xs")
+              : renderStoreLogo(provLabel, state.provider, "xs");
+          chips.push({ key: "provider", label: provLabel, iconHtml: provIcon });
+        }
       }
       if (state.store) {
         chips.push({
@@ -1041,11 +1068,13 @@
         });
       }
     }
-    if (state.origin !== "all") {
+    if (state.origin !== baseOrigin) {
       chips.push(
         state.origin === "br"
           ? { key: "origin", label: "Brasil (Sem taxa)", iconHtml: renderBrFlagSvg("dd-flag-br is-xs") }
-          : { key: "origin", label: "🌍 Importados" }
+          : state.origin === "intl"
+          ? { key: "origin", label: "🌍 Importados" }
+          : { key: "origin", label: "Todas as origens" }
       );
     }
     if (state.minPrice || state.maxPrice) {
@@ -2534,6 +2563,29 @@
       }
 
       if (subtitleEl) {
+        const providerScope = (() => {
+          if (state.provider === "aliexpress") {
+            if (state.origin === "br") return "AliExpress Estoque BR (Sem taxa)";
+            if (state.origin === "intl") return "AliExpress Importados";
+            return "AliExpress";
+          }
+          if (state.provider === "shopee") {
+            if (state.origin === "br") return "Shopee Brasil (Sem taxa)";
+            if (state.origin === "intl") return "Shopee Importados";
+            return "Shopee Brasil";
+          }
+          if (state.provider === "awin") {
+            return state.store || "KaBuM! & Gigantec";
+          }
+          if (state.provider === "lomadee") {
+            return "Lojas Oficiais BR (Sem taxa)";
+          }
+          if (state.provider !== "all") {
+            return PROVIDER_LABELS[state.provider] || state.provider;
+          }
+          return "";
+        })();
+
         if (state.multiStoreOnly) {
           const knownCount = total > 0 ? total : state.offset + items.length + multiStorePager.buffer.length;
           const countLabel = total > 0 ? knownCount.toLocaleString("pt-BR") : `${knownCount.toLocaleString("pt-BR")}+`;
@@ -2546,20 +2598,34 @@
             subtitleEl.textContent = `${countLabel} ofertas comparadas em 2+ lojas no radar`;
           }
         } else if (state.query) {
+          const scopeSuffix = providerScope ? ` em ${providerScope}` : "";
           subtitleEl.textContent =
             total === 1
-              ? `1 produto encontrado para "${state.query}"`
-              : `${total.toLocaleString("pt-BR")} produtos encontrados para "${state.query}"`;
+              ? `1 produto encontrado para "${state.query}"${scopeSuffix}`
+              : `${total.toLocaleString("pt-BR")} produtos encontrados para "${state.query}"${scopeSuffix}`;
         } else {
           const nicheLabel = state.niche !== "all" ? NICHE_MAP[state.niche]?.label : null;
-          const catLabel =
+          const explicitCatLabel =
             nicheLabel ||
             (state.category === "pc"
               ? "PC Gamer & Hardware"
               : state.category === "manga"
               ? "Mangás & Coleções"
-              : "PC Gamer e Mangás");
-          subtitleEl.textContent = `${total.toLocaleString("pt-BR")} ofertas verificadas em ${catLabel}`;
+              : null);
+          let targetLabel;
+          if (providerScope) {
+            const storePrefix =
+              state.store && state.provider !== "awin" ? `${state.store} · ` : "";
+            targetLabel = explicitCatLabel
+              ? `${explicitCatLabel} · ${storePrefix}${providerScope}`
+              : `${storePrefix}${providerScope}`;
+          } else {
+            targetLabel = explicitCatLabel || "PC Gamer e Mangás";
+          }
+          subtitleEl.textContent =
+            total === 1
+              ? `1 oferta verificada em ${targetLabel}`
+              : `${total.toLocaleString("pt-BR")} ofertas verificadas em ${targetLabel}`;
         }
       }
 
@@ -2653,9 +2719,9 @@
     closeAllAutocomplete();
     state.category = baseCategory;
     state.niche = baseNiche;
-    state.provider = "all";
+    state.provider = baseProvider;
     state.store = "";
-    state.origin = "all";
+    state.origin = baseOrigin;
     state.minPrice = "";
     state.maxPrice = "";
     state.minDiscount = "";
@@ -3537,10 +3603,10 @@
     if (k === "query") { state.query = ""; setSearchValue(""); }
     else if (k === "category") state.category = baseCategory;
     else if (k === "niche") state.niche = baseNiche;
-    else if (k === "platform_store") { state.provider = "all"; state.store = ""; }
-    else if (k === "provider") state.provider = "all";
+    else if (k === "platform_store") { state.provider = baseProvider; state.store = ""; }
+    else if (k === "provider") state.provider = baseProvider;
     else if (k === "store") state.store = "";
-    else if (k === "origin") state.origin = "all";
+    else if (k === "origin") state.origin = baseOrigin;
     else if (k === "price") { state.minPrice = ""; state.maxPrice = ""; }
     else if (k === "discount") state.minDiscount = "";
     else if (k === "multi_store") state.multiStoreOnly = false;
@@ -4052,7 +4118,7 @@
 
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register(`${assetPrefix}sw.js?v=21`).catch(() => {});
+      navigator.serviceWorker.register(`${assetPrefix}sw.js?v=23`).catch(() => {});
     });
   }
 
