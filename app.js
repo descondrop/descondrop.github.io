@@ -4393,7 +4393,7 @@
       try {
         const res = await apiFetch(path);
         const data = await res.json();
-        return Array.isArray(data?.deals) ? data.deals : Array.isArray(data?.results) ? data.results : [];
+        return Array.isArray(data?.deals) ? data.deals : Array.isArray(data?.products) ? data.products : [];
       } catch (_err) {
         return [];
       }
