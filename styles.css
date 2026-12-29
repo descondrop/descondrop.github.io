@@ -2477,6 +2477,13 @@ input[type="number"] {
     var(--surface-1);
 }
 
+.cat-hero-card.theme-gigantec {
+  background:
+    radial-gradient(circle at 92% 10%, rgba(37, 99, 235, 0.22), transparent 48%),
+    radial-gradient(circle at 12% 100%, rgba(132, 204, 22, 0.14), transparent 46%),
+    var(--surface-1);
+}
+
 .store-hero-eyebrow {
   display: flex;
   flex-wrap: wrap;

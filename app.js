@@ -121,6 +121,7 @@
   const baseProvider = VALID_PROVIDERS.has(rawInitialProvider)
     ? rawInitialProvider
     : "all";
+  const baseStore = String(bodyDataset.initialStore || "").trim();
   const rawInitialOrigin = String(bodyDataset.initialOrigin || "")
     .trim()
     .toLowerCase();
@@ -161,7 +162,7 @@
     category: baseCategory,
     niche: baseNiche,
     provider: baseProvider,
-    store: "",
+    store: baseStore,
     origin: baseOrigin,
     minPrice: "",
     maxPrice: "",
@@ -1024,7 +1025,9 @@
     if (state.category !== baseCategory) params.set("cat", state.category);
     if (state.niche !== baseNiche && state.category !== "coupons") params.set("niche", state.niche);
     if (state.provider !== baseProvider && state.category !== "coupons") params.set("provider", state.provider);
-    if (state.store && state.category !== "coupons") params.set("store", state.store);
+    if (normalizeText(state.store) !== normalizeText(baseStore) && state.category !== "coupons") {
+      if (state.store) params.set("store", state.store);
+    }
     if (state.origin !== baseOrigin && state.category !== "coupons") params.set("origin", state.origin);
     if (state.minPrice && state.category !== "coupons") params.set("min_price", state.minPrice);
     if (state.maxPrice && state.category !== "coupons") params.set("max_price", state.maxPrice);
@@ -1064,13 +1067,16 @@
       chips.push({ key: "niche", label: NICHE_MAP[state.niche]?.label || state.niche });
     }
     const activePlatId = resolveActivePlatformId();
-    if (activePlatId === "kabum" || activePlatId === "gigantec") {
+    const isBasePlatformStore =
+      state.provider === baseProvider &&
+      normalizeText(state.store) === normalizeText(baseStore);
+    if ((activePlatId === "kabum" || activePlatId === "gigantec") && !isBasePlatformStore) {
       chips.push({
         key: "platform_store",
         label: PLATFORM_MAP[activePlatId].label,
         iconHtml: renderStoreLogo(PLATFORM_MAP[activePlatId].store, "awin", "xs"),
       });
-    } else {
+    } else if (!isBasePlatformStore) {
       if (state.provider !== baseProvider) {
         if (state.provider === "all") {
           chips.push({ key: "provider", label: "Todas as plataformas" });
@@ -1083,7 +1089,7 @@
           chips.push({ key: "provider", label: provLabel, iconHtml: provIcon });
         }
       }
-      if (state.store) {
+      if (state.store && normalizeText(state.store) !== normalizeText(baseStore)) {
         chips.push({
           key: "store",
           label: `Loja: ${state.store}`,
@@ -2871,7 +2877,7 @@
     state.category = baseCategory;
     state.niche = baseNiche;
     state.provider = baseProvider;
-    state.store = "";
+    state.store = baseStore;
     state.origin = baseOrigin;
     state.minPrice = "";
     state.maxPrice = "";
@@ -3754,9 +3760,9 @@
     if (k === "query") { state.query = ""; setSearchValue(""); }
     else if (k === "category") state.category = baseCategory;
     else if (k === "niche") state.niche = baseNiche;
-    else if (k === "platform_store") { state.provider = baseProvider; state.store = ""; }
+    else if (k === "platform_store") { state.provider = baseProvider; state.store = baseStore; }
     else if (k === "provider") state.provider = baseProvider;
-    else if (k === "store") state.store = "";
+    else if (k === "store") state.store = baseStore;
     else if (k === "origin") state.origin = baseOrigin;
     else if (k === "price") { state.minPrice = ""; state.maxPrice = ""; }
     else if (k === "discount") state.minDiscount = "";
