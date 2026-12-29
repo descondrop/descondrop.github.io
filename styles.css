@@ -5075,6 +5075,25 @@ footer {
     line-height: 1.32;
   }
 
+  /* Ultra-compact mobile mode when arriving from ?q= paid/deep-link */
+  .is-deeplink-q .cat-siblings,
+  .is-deeplink-q .quick-chips,
+  .is-deeplink-q .store-hero-eyebrow,
+  .is-deeplink-q #amazon-search-btn,
+  .is-deeplink-q .feed-heading {
+    display: none !important;
+  }
+
+  .is-deeplink-q .cat-hero-card h1 {
+    margin-bottom: 0;
+    font-size: 1.12rem;
+  }
+
+  .is-deeplink-q .feed-bar {
+    padding: 7px 10px;
+    margin-bottom: 6px;
+  }
+
   .legal-wrap {
     margin: 18px auto 36px;
     padding: 20px 16px;
@@ -5603,6 +5622,277 @@ footer {
 
 .dd-store-logo-dual.is-xs .dd-store-logo.is-sub {
   margin-left: -3px;
+}
+
+/* Gigantec Verified Savings Pill */
+.stores-pill-gig-win {
+  background: rgba(37, 99, 235, 0.16);
+  border: 1px solid rgba(96, 165, 250, 0.45);
+  color: #93c5fd;
+  font-weight: 700;
+}
+
+/* KaBuM! Coupon Fallback Cross-Sell Module (#kabum-alternatives) */
+.alt-section {
+  padding: 26px 0 8px;
+}
+
+.alt-box {
+  background: linear-gradient(160deg, rgba(17, 27, 21, 0.96), rgba(11, 18, 13, 0.98));
+  border: 1px solid var(--border-mid);
+  border-radius: 20px;
+  padding: 22px 20px;
+}
+
+.alt-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.alt-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(163, 230, 53, 0.12);
+  border: 1px solid rgba(163, 230, 53, 0.35);
+  color: var(--lime-bright);
+}
+
+.alt-head h2 {
+  font-family: var(--font-display);
+  font-size: clamp(1.12rem, 2.5vw, 1.4rem);
+  line-height: 1.22;
+  margin: 0;
+}
+
+.alt-head p {
+  color: var(--muted);
+  font-size: 0.88rem;
+  margin: 0;
+}
+
+.alt-compare-form {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.alt-compare-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border-mid);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.88rem;
+}
+
+.alt-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.alt-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.alt-card {
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.alt-card:hover {
+  border-color: rgba(163, 230, 53, 0.45);
+  transform: translateY(-2px);
+}
+
+.alt-card-media {
+  position: relative;
+  height: 138px;
+  background: #f8faf8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+}
+
+.alt-card-media.is-fallback {
+  background: var(--surface-2);
+}
+
+.alt-card-media img {
+  max-height: 112px;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+.alt-card-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  background: var(--lime-bright);
+  color: #070a08;
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+
+.alt-card-body {
+  padding: 11px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+}
+
+.alt-card-store {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-soft);
+}
+
+.alt-card-title {
+  font-size: 0.84rem;
+  line-height: 1.3;
+  color: var(--text);
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.alt-card-foot {
+  margin-top: auto;
+  padding-top: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.alt-card-price {
+  font-family: var(--font-sans);
+  font-size: 1.04rem;
+  font-weight: 800;
+  color: var(--lime-bright);
+}
+
+.alt-card-cta {
+  padding: 6px 10px;
+  font-size: 0.78rem;
+}
+
+.alt-footer {
+  margin-top: 14px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.alt-skel {
+  height: 220px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.alt-empty {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 0.88rem;
+  padding: 12px 4px;
+}
+
+/* Coupon Fatigue Floating Pill (hidden until >= 2 copies or tab return >= 12s) */
+.fatigue-nudge {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 95;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 24px);
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: rgba(11, 18, 13, 0.96);
+  border: 1px solid rgba(163, 230, 53, 0.55);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+}
+
+.fatigue-nudge-btn {
+  border: none;
+  background: transparent;
+  color: var(--lime-bright);
+  font-weight: 700;
+  font-size: 0.82rem;
+  cursor: pointer;
+  padding: 4px 6px;
+  text-align: left;
+}
+
+.fatigue-nudge-close {
+  border: none;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-soft);
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 0.95rem;
+  line-height: 1;
+}
+
+@media (max-width: 768px) {
+  .alt-box {
+    padding: 16px 14px;
+  }
+
+  .alt-compare-form {
+    flex-direction: column;
+  }
+
+  .alt-grid {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    gap: 10px;
+    padding-bottom: 6px;
+  }
+
+  .alt-card {
+    flex: 0 0 232px;
+    scroll-snap-align: start;
+  }
+
+  .fatigue-nudge {
+    bottom: 72px;
+  }
 }
 
 /* Respect Reduced Motion */

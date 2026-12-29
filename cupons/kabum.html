@@ -41,7 +41,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700;800&family=Space+Grotesk:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="../styles.css?v=26" />
+  <link rel="stylesheet" href="../styles.css?v=27" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -257,6 +257,45 @@
       </div>
     </section>
 
+    <section id="kabum-alternatives" class="alt-section" aria-label="Alternativas com desconto sem cupom no Brasil">
+      <div class="shell">
+        <div class="alt-box">
+          <div class="alt-head">
+            <span class="alt-eyebrow">⚡ Plano B Sem Cupom · Estoque no Brasil</span>
+            <h2>Cupom não aplicou no seu item? Veja quedas reais hoje em 3 lojas BR</h2>
+            <p>Muitos códigos da KaBuM! valem só para listas fechadas. Confira se o mesmo hardware ou periférico está mais barato hoje na <strong>Gigantec</strong>, <strong>Shopee Lojas Oficiais</strong> ou <strong>AliExpress Estoque BR</strong> — sem taxa extra.</p>
+          </div>
+
+          <form id="alt-compare-form" class="alt-compare-form" role="search">
+            <input id="alt-compare-input" type="search" placeholder="Digite o item do seu carrinho (ex: RTX 5060, SSD 1TB, DDR4, Fifine...)" autocomplete="off" enterkeyhint="search" />
+            <button type="submit" class="btn btn-primary btn-sm">Comparar 4 lojas</button>
+          </form>
+
+          <div id="alt-tabs" class="alt-tabs" role="tablist" aria-label="Filtrar alternativas por loja">
+            <button type="button" class="chip active" data-alt-tab="mix">🔥 Destaques 3 Lojas</button>
+            <button type="button" class="chip" data-alt-tab="gigantec">⚡ Gigantec BR</button>
+            <button type="button" class="chip" data-alt-tab="shopee">🛍️ Shopee Oficiais</button>
+            <button type="button" class="chip" data-alt-tab="aliexpress">📦 AliExpress BR</button>
+          </div>
+
+          <div id="alt-deals-grid" class="alt-grid" aria-live="polite">
+            <div class="alt-skel"></div>
+            <div class="alt-skel"></div>
+            <div class="alt-skel"></div>
+          </div>
+
+          <div class="alt-footer">
+            <a id="alt-more-link" class="btn btn-ghost btn-sm" href="../categorias/perifericos-gamer.html?origin=br">Abrir comparador completo BR →</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div id="coupon-fatigue-nudge" class="fatigue-nudge hidden" role="status" aria-live="polite">
+      <button type="button" id="coupon-fatigue-go" class="fatigue-nudge-btn">Cupom não entrou no carrinho? 👇 Ver quedas reais sem cupom (Estoque BR)</button>
+      <button type="button" id="coupon-fatigue-close" class="fatigue-nudge-close" aria-label="Fechar aviso">×</button>
+    </div>
+
     <section class="editorial-section">
       <div class="shell">
         <div class="section-head">
@@ -320,6 +359,6 @@
   <button type="button" id="scroll-top-btn" class="scroll-top-btn hidden" aria-label="Voltar ao topo">↑</button>
   <div id="dd-toast" class="dd-toast" role="status" aria-live="polite"></div>
 
-  <script src="../app.js?v=26" defer></script>
+  <script src="../app.js?v=27" defer></script>
 </body>
 </html>

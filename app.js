@@ -2001,9 +2001,19 @@
 
     const staggerMs = Math.min(idx, 7) * 38;
     const shareTitle = `${d.title} por ${formatBRL(d.best_price)} na ${d.store}`;
-    const multiBadgeHtml = isMultiStore
+    let multiBadgeHtml = isMultiStore
       ? `<span class="stores-pill stores-pill-multi" title="Menor preço verificado entre ${storesCount} lojas diferentes">🏆 Melhor entre ${storesCount} lojas</span>`
       : `<span class="verified-label">Verificada</span>`;
+    if (isMultiStore && normalizeText(d.store) === "gigantec") {
+      const kabSibling = others.find((o) => normalizeText(o.store).includes("kabum") && Number(o.price || 0) > Number(d.best_price || 0));
+      if (kabSibling) {
+        const diffVal = Math.round(Number(kabSibling.price) - Number(d.best_price));
+        const pctDiff = (Number(kabSibling.price) - Number(d.best_price)) / Number(kabSibling.price);
+        if (diffVal >= 40 && pctDiff >= 0.05 && pctDiff <= 0.65) {
+          multiBadgeHtml = `<span class="stores-pill stores-pill-gig-win" title="Economia real verificada na Gigantec comparada à KaBuM!">⚡ ${formatBRL(diffVal)} abaixo da KaBuM!</span>`;
+        }
+      }
+    }
 
     return `
       <article class="deal-card${isMultiStore ? " is-multi-store" : ""}" data-stores-compared="${storesCount}" data-niche="${escapeHtml(nicheKey)}" data-source="${escapeHtml(d.source || "")}" data-track-store="${escapeHtml(d.store || "")}" data-track-title="${escapeHtml(d.title || "")}" data-track-price="${Number(d.best_price || 0)}" style="--stagger:${staggerMs}ms">
@@ -2863,6 +2873,10 @@
     }
     state.query = clean;
     setSearchValue(clean);
+    if (clean.length >= 2 && state.niche !== "all") {
+      // Avoid 0-result trap when searching e.g. "Monitor 144Hz" on /categorias/perifericos-gamer.html
+      state.niche = "all";
+    }
     if (state.category === "coupons" && clean) state.category = "all";
     if (clean.length >= 2) {
       saveRecentSearch(clean);
@@ -4004,6 +4018,7 @@
       e.stopPropagation();
       const meta = extractTrackMeta(mini);
       sendTrackEvent("coupon_copy", { ...meta, coupon_code: mini.dataset.copy });
+      if (typeof window.__ddNotifyCouponCopy === "function") window.__ddNotifyCouponCopy(mini.dataset.copy, meta.title);
       copyText(mini.dataset.copy, `✓ Cupom ${mini.dataset.copy} copiado! Dica: use nossa extensão grátis pra alertas na loja.`, mini);
       return;
     }
@@ -4015,6 +4030,7 @@
       const btn = couponPill.querySelector(".btn-copy-mini");
       const meta = extractTrackMeta(couponPill);
       sendTrackEvent("coupon_copy", { ...meta, coupon_code: code });
+      if (typeof window.__ddNotifyCouponCopy === "function") window.__ddNotifyCouponCopy(code, meta.title);
       copyText(code, `✓ Cupom ${code} copiado! Dica: a extensão testa e avisa preços menores direto na loja.`, btn);
       return;
     }
@@ -4022,6 +4038,7 @@
     if (go) {
       const meta = extractTrackMeta(go);
       sendTrackEvent("coupon_copy", { ...meta, coupon_code: go.dataset.copy });
+      if (typeof window.__ddNotifyCouponCopy === "function") window.__ddNotifyCouponCopy(go.dataset.copy, meta.title);
       copyText(go.dataset.copy, `✓ Cupom ${go.dataset.copy} copiado! Finalize na aba oficial da loja que abriu.`, go);
       const safeGoUrl = safeHttpUrl(go.dataset.url);
       if (safeGoUrl) {
@@ -4166,6 +4183,15 @@
   if (pQ && pQ.trim().length >= 2) {
     state.query = pQ.trim();
     setSearchValue(state.query);
+    document.body.classList.add("is-deeplink-q");
+    const heroH1 = document.querySelector(".cat-hero-card h1");
+    if (heroH1 && state.category !== "coupons") {
+      const safeLabel = state.query.slice(0, 48);
+      heroH1.textContent =
+        normalizeText(baseStore) === "gigantec"
+          ? `"${safeLabel}" na Gigantec — Estoque BR`
+          : `Ofertas de "${safeLabel}" — Estoque BR`;
+    }
   }
 
   // PWA Install Prompt
@@ -4310,11 +4336,230 @@
     );
   }
 
+  function initKabumAlternativesModule() {
+    const sec = document.getElementById("kabum-alternatives");
+    if (!sec) return;
+
+    const gridEl = document.getElementById("alt-deals-grid");
+    const tabsEl = document.getElementById("alt-tabs");
+    const moreLinkEl = document.getElementById("alt-more-link");
+    const searchForm = document.getElementById("alt-compare-form");
+    const searchInput = document.getElementById("alt-compare-input");
+    const nudgeEl = document.getElementById("coupon-fatigue-nudge");
+    const nudgeGoBtn = document.getElementById("coupon-fatigue-go");
+    const nudgeCloseBtn = document.getElementById("coupon-fatigue-close");
+    if (!gridEl) return;
+
+    let loaded = false;
+    let activeTab = "mix";
+    let cache = { mix: null, gigantec: null, shopee: null, aliexpress: null };
+    let sessionCouponCopies = 0;
+    let leftAfterCopyAt = 0;
+    let nudgeDismissed = false;
+    let preferredTabOnFatigue = "mix";
+
+    function renderMiniCard(d) {
+      const safeUrl = safeHttpUrl(d?.affiliate_url, "#comparador");
+      const imgUrl = resolveCardImageUrl(d);
+      const disc = Math.round(Number(d?.savings_percent || 0));
+      const storeLabel = String(d?.store || "Loja Oficial");
+      const badgeText = disc >= 5 ? `-${disc}%` : "Estoque BR";
+      return `
+        <article class="alt-card">
+          <a class="alt-card-media${imgUrl ? "" : " is-fallback"}" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer nofollow sponsored" data-track-store="${escapeHtml(storeLabel)}" data-track-provider="${escapeHtml(d?.source || "")}" data-track-title="${escapeHtml(d?.title || "")}" data-track-price="${Number(d?.best_price || 0)}">
+            <span class="alt-card-badge">${escapeHtml(badgeText)}</span>
+            <img src="${escapeHtml(imgUrl || fallbackIconUrl)}" alt="${escapeHtml(d?.title || "")}" loading="lazy" referrerpolicy="no-referrer" />
+          </a>
+          <div class="alt-card-body">
+            <div class="alt-card-store">${renderStoreLogo(storeLabel, d?.source || "", "xs")}<span>${escapeHtml(storeLabel)}</span></div>
+            <h3 class="alt-card-title" title="${escapeHtml(d?.title || "")}">${escapeHtml(d?.title || "")}</h3>
+            <div class="alt-card-foot">
+              <strong class="alt-card-price">${formatBRL(d?.best_price || 0)}</strong>
+              <a class="btn btn-primary btn-sm alt-card-cta" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer nofollow sponsored" data-track-store="${escapeHtml(storeLabel)}" data-track-provider="${escapeHtml(d?.source || "")}" data-track-title="${escapeHtml(d?.title || "")}" data-track-price="${Number(d?.best_price || 0)}">Ver ↗</a>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    function pickTopVisual(deals, maxCount) {
+      const list = Array.isArray(deals) ? deals : [];
+      const withImg = list.filter((d) => Boolean(resolveCardImageUrl(d)));
+      const noImg = list.filter((d) => !resolveCardImageUrl(d));
+      return [...withImg, ...noImg].slice(0, maxCount);
+    }
+
+    async function fetchAltEndpoint(path) {
+      try {
+        const res = await apiFetch(path);
+        const data = await res.json();
+        return Array.isArray(data?.deals) ? data.deals : Array.isArray(data?.results) ? data.results : [];
+      } catch (_err) {
+        return [];
+      }
+    }
+
+    function updateMoreLink(tab) {
+      if (!moreLinkEl) return;
+      if (tab === "gigantec") {
+        moreLinkEl.href = "../ofertas/gigantec.html";
+        moreLinkEl.textContent = "Ver +2.400 ofertas Gigantec →";
+      } else if (tab === "shopee") {
+        moreLinkEl.href = "../ofertas/shopee.html";
+        moreLinkEl.textContent = "Ver todas na Shopee Brasil →";
+      } else if (tab === "aliexpress") {
+        moreLinkEl.href = "../ofertas/aliexpress-brasil.html";
+        moreLinkEl.textContent = "Ver tudo no AliExpress BR →";
+      } else {
+        moreLinkEl.href = "../categorias/perifericos-gamer.html?origin=br";
+        moreLinkEl.textContent = "Abrir comparador completo BR →";
+      }
+    }
+
+    function renderItems(items, emptyMsg) {
+      if (!items || !items.length) {
+        gridEl.innerHTML = `<p class="alt-empty">${escapeHtml(emptyMsg || "Nenhuma oferta encontrada para esse filtro agora.")}</p>`;
+        return;
+      }
+      gridEl.innerHTML = items.map(renderMiniCard).join("");
+    }
+
+    async function loadTab(tab) {
+      activeTab = tab;
+      tabsEl?.querySelectorAll("[data-alt-tab]").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.altTab === tab);
+      });
+      updateMoreLink(tab);
+      if (cache[tab]) {
+        renderItems(cache[tab]);
+        return;
+      }
+      gridEl.innerHTML = `<div class="alt-skel"></div><div class="alt-skel"></div><div class="alt-skel"></div>`;
+      if (tab === "mix") {
+        const [gig, shp, ali] = await Promise.all([
+          fetchAltEndpoint("/api/deals?category=pc&provider=awin&store=Gigantec&origin=br&min_price=120&limit=6"),
+          fetchAltEndpoint("/api/deals?category=pc&provider=shopee&origin=br&min_price=120&limit=6"),
+          fetchAltEndpoint("/api/deals?category=pc&provider=aliexpress&origin=br&min_price=120&limit=6"),
+        ]);
+        cache.gigantec = pickTopVisual(gig, 6);
+        cache.shopee = pickTopVisual(shp, 6);
+        cache.aliexpress = pickTopVisual(ali, 6);
+        cache.mix = [
+          ...pickTopVisual(gig, 2),
+          ...pickTopVisual(shp, 2),
+          ...pickTopVisual(ali, 2),
+        ];
+        renderItems(cache.mix);
+      } else if (tab === "gigantec") {
+        const gig = await fetchAltEndpoint("/api/deals?category=pc&provider=awin&store=Gigantec&origin=br&min_price=120&limit=8");
+        cache.gigantec = pickTopVisual(gig, 6);
+        renderItems(cache.gigantec);
+      } else if (tab === "shopee") {
+        const shp = await fetchAltEndpoint("/api/deals?category=pc&provider=shopee&origin=br&min_price=120&limit=8");
+        cache.shopee = pickTopVisual(shp, 6);
+        renderItems(cache.shopee);
+      } else if (tab === "aliexpress") {
+        const ali = await fetchAltEndpoint("/api/deals?category=pc&provider=aliexpress&origin=br&min_price=120&limit=8");
+        cache.aliexpress = pickTopVisual(ali, 6);
+        renderItems(cache.aliexpress);
+      }
+    }
+
+    function ensureLoaded() {
+      if (loaded) return;
+      loaded = true;
+      loadTab(activeTab);
+    }
+
+    tabsEl?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-alt-tab]");
+      if (!btn) return;
+      loaded = true;
+      loadTab(btn.dataset.altTab || "mix");
+    });
+
+    searchForm?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const q = String(searchInput?.value || "").trim();
+      if (q.length < 2) return;
+      loaded = true;
+      gridEl.innerHTML = `<div class="alt-skel"></div><div class="alt-skel"></div><div class="alt-skel"></div>`;
+      sendTrackEvent("search", { query: q });
+      const items = await fetchAltEndpoint(`/api/compare?q=${encodeURIComponent(q)}&origin=br&limit=6`);
+      renderItems(items, `Sem resultados em Estoque BR para "${q}". Tente um termo mais curto (ex: RTX 5060, SSD 1TB, Fifine).`);
+    });
+
+    // Full outbound tracking on every cross-sell click
+    sec.addEventListener("click", (e) => {
+      const outLink = e.target.closest('a[target="_blank"]');
+      if (outLink) {
+        trackOutboundConversion(extractTrackMeta(outLink));
+      }
+    });
+
+    function showFatigueNudge() {
+      if (!nudgeEl || nudgeDismissed) return;
+      nudgeEl.classList.remove("hidden");
+    }
+
+    window.__ddNotifyCouponCopy = function (code, title) {
+      sessionCouponCopies += 1;
+      const t = normalizeText(`${code || ""} ${title || ""}`);
+      if (/\b(vga|asrock|gpu|rtx|rx|ssd|memoria|monitor|obrab|telinha)\b/.test(t)) {
+        preferredTabOnFatigue = "gigantec";
+      } else if (/\b(peri|hyperx|jbl|audio|headset|mouse|teclado)\b/.test(t)) {
+        preferredTabOnFatigue = "mix";
+      }
+      if (sessionCouponCopies >= 2) {
+        showFatigueNudge();
+      }
+    };
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden" && sessionCouponCopies >= 1) {
+        leftAfterCopyAt = Date.now();
+      } else if (document.visibilityState === "visible" && leftAfterCopyAt > 0) {
+        if (Date.now() - leftAfterCopyAt >= 12000) {
+          showFatigueNudge();
+        }
+        leftAfterCopyAt = 0;
+      }
+    });
+
+    nudgeGoBtn?.addEventListener("click", () => {
+      nudgeEl?.classList.add("hidden");
+      loaded = true;
+      loadTab(preferredTabOnFatigue);
+      sec.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
+    });
+
+    nudgeCloseBtn?.addEventListener("click", () => {
+      nudgeDismissed = true;
+      nudgeEl?.classList.add("hidden");
+    });
+
+    if ("IntersectionObserver" in window) {
+      const io = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((en) => en.isIntersecting)) {
+            io.disconnect();
+            ensureLoaded();
+          }
+        },
+        { rootMargin: "320px" }
+      );
+      io.observe(sec);
+    } else {
+      window.setTimeout(ensureLoaded, 1200);
+    }
+  }
+
   initBrowserExtensionInvite();
+  initKabumAlternativesModule();
 
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register(`${assetPrefix}sw.js?v=23`).catch(() => {});
+      navigator.serviceWorker.register(`${assetPrefix}sw.js?v=29`).catch(() => {});
     });
   }
 
