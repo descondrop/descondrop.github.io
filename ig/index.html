@@ -20,16 +20,66 @@
   <meta name="robots" content="index, follow" />
   <meta name="lomadee" content="2324685" />
   <link rel="canonical" href="https://descondrop.com/ig/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="pt_BR" />
+  <meta property="og:site_name" content="DesconDrop" />
+  <meta property="og:url" content="https://descondrop.com/ig/" />
+  <meta property="og:title" content="Achados do Instagram @descondrop — Links Diretos e Cupons | DesconDrop" />
+  <meta property="og:description" content="Acesse em 1 clique os 4 achados de PC Gamer e hardware do último post do Instagram @descondrop com preços atualizados ao vivo, estoque no Brasil sem taxa e cupons." />
+  <meta property="og:image" content="https://descondrop.com/assets/hero-banner.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Achados do Instagram @descondrop — Links Diretos e Cupons" />
+  <meta name="twitter:description" content="Os 4 achados de PC Gamer e hardware do último post do @descondrop com preços ao vivo, estoque BR sem taxa e cupons." />
+  <meta name="twitter:image" content="https://descondrop.com/assets/hero-banner.jpg" />
   <link rel="icon" type="image/png" href="../assets/favicon.png" />
   <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png" />
+  <link rel="manifest" href="../manifest.webmanifest" />
   <meta name="theme-color" content="#070a08" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="DesconDrop" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700;800&family=Space+Grotesk:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="../styles.css?v=25" />
+  <link rel="stylesheet" href="../styles.css?v=29" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "@id": "https://descondrop.com/ig/#webpage",
+        "url": "https://descondrop.com/ig/",
+        "name": "Achados do Instagram @descondrop — Links Diretos e Cupons",
+        "description": "Acesse em 1 clique os 4 achados de PC Gamer e hardware do último post do Instagram @descondrop com preços atualizados ao vivo, estoque no Brasil sem taxa e cupons.",
+        "inLanguage": "pt-BR",
+        "isPartOf": {
+          "@id": "https://descondrop.com/#website"
+        }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "Início",
+            "item": "https://descondrop.com/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "Achados do Instagram @descondrop",
+            "item": "https://descondrop.com/ig/"
+          }
+        ]
+      }
+    ]
+  }
+  </script>
   <style>
     .ig-shell { max-width: 960px; margin: 0 auto; padding: 18px 16px 56px; }
-    .ig-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0 18px; border-bottom: 1px solid var(--border); }
+    .ig-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0 18px; border-bottom: 1px solid var(--border); }
     .ig-brand { display: inline-flex; align-items: center; gap: 10px; font-family: var(--font-display); font-weight: 800; font-size: 1.08rem; color: var(--text); }
     .ig-brand img { width: 34px; height: 34px; border-radius: 9px; }
     .ig-hero { margin: 20px 0 18px; }
@@ -68,6 +118,9 @@
   </style>
 </head>
 <body>
+  <!-- Google Tag Manager (noscript) -->
+  <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-TPN9QNVC" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+  <!-- End Google Tag Manager (noscript) -->
   <div class="ig-shell">
     <header class="ig-top">
       <a class="ig-brand" href="../?utm_source=instagram">
@@ -108,14 +161,53 @@
       const API_BASE = window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost"
         ? "http://127.0.0.1:8000"
         : "https://api.descondrop.com";
+      const GOOGLE_ADS_OUTBOUND_SEND_TO = "AW-18641721657/dCY4CN2w8s4dELmyiLlF";
+      const GOOGLE_ADS_RETENTION_SEND_TO = "AW-18641721657/08b0CKSxv9EdELmyiLlF";
+      const FALLBACK_ICON_URL = "../assets/icon128.png";
+      const BLOCKED_IMG_HOSTS = [
+        "gigantec.com.br",
+        "images.awin.com",
+        "awin1.com",
+        "productserve.com",
+        "shopinfo.vteximg.com.br",
+      ];
 
-      function safeHttpUrl(raw) {
+      function safeHttpUrl(raw, fallback = null) {
+        if (typeof raw !== "string") return fallback;
+        const trimmed = raw.trim();
+        if (!trimmed) return fallback;
         try {
-          const u = new URL(String(raw || "").trim(), window.location.href);
-          return u.protocol === "https:" || u.protocol === "http:" ? u.href : "#";
+          const u = new URL(trimmed);
+          if ((u.protocol === "https:" || u.protocol === "http:") && u.hostname) {
+            return u.href;
+          }
+        } catch (_e) {}
+        return fallback;
+      }
+
+      function safeRenderableImgUrl(raw) {
+        const safe = safeHttpUrl(raw, null);
+        if (!safe) return null;
+        try {
+          const u = new URL(safe);
+          const h = u.hostname.toLowerCase();
+          if (BLOCKED_IMG_HOSTS.some((bad) => h === bad || h.endsWith("." + bad))) return null;
+          const p = u.pathname.toLowerCase();
+          if (p.endsWith(".gif") || p.includes("placeholder") || p.includes("no-image") || p.includes("noimage")) {
+            return null;
+          }
+          return safe;
         } catch (_e) {
-          return "#";
+          return null;
         }
+      }
+
+      function sliceQueryOnWordBoundary(rawTitle, maxLen = 40) {
+        const clean = String(rawTitle || "").replace(/\s+/g, " ").trim();
+        if (clean.length <= maxLen) return clean;
+        const cut = clean.slice(0, maxLen);
+        const lastSpace = cut.lastIndexOf(" ");
+        return (lastSpace >= 12 ? cut.slice(0, lastSpace) : cut).trim();
       }
 
       function esc(str) {
@@ -139,30 +231,141 @@
         if (s.includes("pichau")) return "../assets/stores/pichau.png";
         if (s.includes("terabyte")) return "../assets/stores/terabyte.png";
         if (s.includes("amazon")) return "../assets/stores/amazon.png";
+        if (s.includes("magalu") || s.includes("magazine luiza")) return "../assets/stores/magalu.png";
+        if (s.includes("livrarias curitiba") || s.includes("livrariascuritiba")) return "../assets/stores/livrariascuritiba.png";
+        if (s.includes("mundos infinitos") || s.includes("mundosinfinitos")) return "../assets/stores/mundosinfinitos.png";
         return "";
+      }
+
+      function computeOutboundValue(priceRaw) {
+        const p = Number(priceRaw);
+        if (Number.isFinite(p) && p > 0) {
+          if (p >= 500) return 3.0;
+          if (p >= 250) return 1.5;
+          if (p < 120) return 0.25;
+          return 1.0;
+        }
+        return 1.0;
       }
 
       function track(eventType, details) {
         try {
-          fetch(`${API_BASE}/api/track`, {
+          const endpoint = `${API_BASE}/api/track`;
+          const payload = Object.assign({ event: eventType, page: "/ig/", channel: "instagram" }, details || {});
+          const body = JSON.stringify(payload);
+          if (typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
+            const sent = navigator.sendBeacon(endpoint, new Blob([body], { type: "text/plain;charset=UTF-8" }));
+            if (sent) return;
+          }
+          fetch(endpoint, {
             method: "POST",
-            headers: { "Content-Type": "application/json", "X-DD-Client": "web-v1" },
+            headers: { "Content-Type": "text/plain;charset=UTF-8" },
             keepalive: true,
-            body: JSON.stringify(Object.assign({ event: eventType, page: "/ig/", channel: "instagram" }, details || {})),
+            credentials: "omit",
+            body,
           }).catch(() => {});
         } catch (_e) {}
+      }
+
+      let lastConvAt = 0;
+      function trackOutboundConversion(details) {
+        const now = Date.now();
+        if (now - lastConvAt < 350) return;
+        lastConvAt = now;
+        track("outbound_click", details);
+        if (typeof window.gtag === "function") {
+          try {
+            window.gtag("event", "conversion", {
+              send_to: GOOGLE_ADS_OUTBOUND_SEND_TO,
+              value: computeOutboundValue(details && details.price),
+              currency: "BRL",
+              transport_type: "beacon",
+            });
+          } catch (_e) {}
+        }
+      }
+
+      let lastRetAt = 0;
+      function trackRetentionConversion(kind) {
+        const now = Date.now();
+        if (now - lastRetAt < 350) return;
+        lastRetAt = now;
+        if (typeof window.gtag === "function") {
+          try {
+            window.gtag("event", "conversion", {
+              send_to: GOOGLE_ADS_RETENTION_SEND_TO,
+              value: 5.0,
+              currency: "BRL",
+              event_category: "retention",
+              event_label: String(kind || "telegram"),
+              transport_type: "beacon",
+            });
+          } catch (_e) {}
+        }
+      }
+
+      function syncExecCopy(text) {
+        try {
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          ta.setAttribute("readonly", "");
+          ta.style.position = "fixed";
+          ta.style.top = "0";
+          ta.style.left = "-9999px";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.focus({ preventScroll: true });
+          ta.select();
+          ta.setSelectionRange(0, text.length);
+          const ok = document.execCommand("copy");
+          document.body.removeChild(ta);
+          return Boolean(ok);
+        } catch (_e) {
+          return false;
+        }
+      }
+
+      function copyCodeVerified(text) {
+        if (!text) return Promise.resolve(false);
+        if (syncExecCopy(text)) return Promise.resolve(true);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          return navigator.clipboard.writeText(text).then(() => true).catch(() => false);
+        }
+        return Promise.resolve(false);
+      }
+
+      function bindIgImageFallbacks(container) {
+        container.querySelectorAll("img.ig-card-img:not([data-bound])").forEach((img) => {
+          img.dataset.bound = "1";
+          const applyFb = () => {
+            if (img.dataset.fbApplied === "1") return;
+            img.dataset.fbApplied = "1";
+            img.src = FALLBACK_ICON_URL;
+          };
+          img.addEventListener("error", applyFb, { once: true });
+          img.addEventListener("load", () => {
+            if (img.dataset.fbApplied === "1") return;
+            if (img.naturalWidth <= 80 || img.naturalHeight <= 80) applyFb();
+          });
+          if (img.complete && (img.naturalWidth === 0 || img.naturalWidth <= 80 || img.naturalHeight <= 80)) {
+            applyFb();
+          }
+        });
       }
 
       function renderCard(d) {
         const logo = storeLogo(d.store, d.source);
         const disc = Math.round(Number(d.savings_percent || 0));
-        const available = d.is_available !== false && d.affiliate_url;
+        const safeOfferUrl = safeHttpUrl(d.affiliate_url, null);
+        const available = d.is_available !== false && Boolean(safeOfferUrl);
+        const fallbackQuery = sliceQueryOnWordBoundary(d.title, 40);
         const href = available
-          ? safeHttpUrl(d.affiliate_url)
-          : `../?q=${encodeURIComponent(String(d.title || "").slice(0, 40))}&utm_source=instagram#comparador`;
+          ? safeOfferUrl
+          : `../?q=${encodeURIComponent(fallbackQuery)}&utm_source=instagram#comparador`;
+        const safeImg = safeRenderableImgUrl(d.image_url);
         const specsHtml = (d.specs || []).slice(0, 3).map((s) => `<span class="ig-spec">${esc(s)}</span>`).join("");
         const couponHtml = d.coupon_code
-          ? `<button type="button" class="ig-coupon" data-copy="${esc(d.coupon_code)}" data-store="${esc(d.store)}"><span>🎟️ Cupom: <code>${esc(d.coupon_code)}</code></span><span class="copy-lbl">Copiar</span></button>`
+          ? `<button type="button" class="ig-coupon" data-copy="${esc(d.coupon_code)}" data-store="${esc(d.store)}" data-available="${available ? "1" : "0"}"><span>🎟️ Cupom: <code>${esc(d.coupon_code)}</code></span><span class="copy-lbl">Copiar</span></button>`
           : "";
         const oldHtml = Number(d.reference_price || 0) > Number(d.best_price || 0) + 1
           ? `<span class="ig-old">De ${fmtBRL(d.reference_price)}</span>`
@@ -176,7 +379,7 @@
             <div class="ig-stage">
               <span class="ig-slot">#${Number(d.slot || 1)}</span>
               ${disc >= 5 ? `<span class="ig-disc">-${disc}% OFF</span>` : ""}
-              ${d.image_url ? `<img src="${safeHttpUrl(d.image_url)}" alt="${esc(d.title)}" loading="lazy" referrerpolicy="no-referrer" />` : ""}
+              <img class="ig-card-img" src="${esc(safeImg || FALLBACK_ICON_URL)}" alt="${esc(d.title)}" loading="lazy" referrerpolicy="no-referrer" />
             </div>
             <div class="ig-body">
               <div class="ig-meta">
@@ -189,11 +392,18 @@
                 <div>${oldHtml}<span class="ig-price">${fmtBRL(d.best_price)}</span></div>
               </div>
               ${couponHtml}
-              <a class="ig-cta ${available ? "" : "is-out"}" href="${href}" ${available ? 'target="_blank" rel="noopener noreferrer nofollow sponsored"' : ""} data-out-title="${esc(d.title)}" data-out-store="${esc(d.store)}" data-out-provider="${esc(d.source)}" data-out-price="${Number(d.best_price || 0)}">${ctaLabel}</a>
+              <a class="ig-cta ${available ? "" : "is-out"}" href="${esc(href)}" ${available ? 'target="_blank" rel="noopener noreferrer nofollow sponsored"' : ""} data-out-title="${esc(d.title)}" data-out-store="${esc(d.store)}" data-out-provider="${esc(d.source)}" data-out-price="${Number(d.best_price || 0)}">${ctaLabel}</a>
             </div>
           </article>
         `;
       }
+
+      document.addEventListener("click", (ev) => {
+        const tgLink = ev.target.closest && ev.target.closest('a[href*="t.me/descondrop"]');
+        if (tgLink) {
+          trackRetentionConversion("telegram");
+        }
+      });
 
       async function init() {
         track("pageview");
@@ -215,23 +425,30 @@
               : `<h2 class="ig-section-title"><span>Post anterior #${idx}</span></h2>`;
             return `${heading}<div class="ig-grid">${(post.deals || []).map(renderCard).join("")}</div>`;
           }).join("");
+          bindIgImageFallbacks(root);
 
           root.addEventListener("click", (ev) => {
             const copyBtn = ev.target.closest(".ig-coupon");
             if (copyBtn) {
               const code = copyBtn.getAttribute("data-copy") || "";
-              if (navigator.clipboard) navigator.clipboard.writeText(code).catch(() => {});
+              const isAvail = copyBtn.getAttribute("data-available") === "1";
               const lbl = copyBtn.querySelector(".copy-lbl");
-              if (lbl) {
-                lbl.textContent = "Copiado ✓ — toque no botão verde abaixo!";
-                setTimeout(() => { lbl.textContent = "Copiar"; }, 2600);
-              }
               track("coupon_copy", { coupon_code: code, store: copyBtn.getAttribute("data-store") || "" });
+              copyCodeVerified(code).then((ok) => {
+                if (!lbl) return;
+                clearTimeout(Number(copyBtn.dataset.copyTimer || 0));
+                if (ok) {
+                  lbl.textContent = isAvail ? "Copiado ✓ — toque no botão verde abaixo!" : "Copiado ✓";
+                } else {
+                  lbl.textContent = `Código: ${code}`;
+                }
+                copyBtn.dataset.copyTimer = String(setTimeout(() => { lbl.textContent = "Copiar"; }, 2600));
+              });
               return;
             }
             const cta = ev.target.closest(".ig-cta");
             if (cta && !cta.classList.contains("is-out")) {
-              track("outbound_click", {
+              trackOutboundConversion({
                 title: cta.getAttribute("data-out-title") || "",
                 store: cta.getAttribute("data-out-store") || "",
                 provider: cta.getAttribute("data-out-provider") || "",
@@ -242,6 +459,12 @@
         } catch (_err) {
           root.innerHTML = `<p style="color:var(--muted);padding:24px 0;">Não foi possível carregar os destaques agora. <a href="../?utm_source=instagram#comparador" style="color:var(--lime-bright);font-weight:700;">Ver todas as ofertas no DesconDrop →</a></p>`;
         }
+      }
+
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("../sw.js?v=31").catch(() => {});
+        });
       }
 
       init();

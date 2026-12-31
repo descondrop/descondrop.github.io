@@ -12,6 +12,7 @@
   const RECENT_SEARCHES_KEY = "dd_recent_searches_v1";
   const PAGE_SIZE = 12;
   const MULTI_STORE_BATCH_SIZE = 50;
+  const MAX_PAGINATION_OFFSET = 500;
 
   const POPULAR_SEARCH_TERMS = [
     { label: "RTX 4060", cat: "pc", tag: "GPU" },
@@ -253,6 +254,8 @@
       h.endsWith(".gigantec.com.br") ||
       h === "images.awin.com" ||
       h.endsWith(".awin.com") ||
+      h === "awin1.com" ||
+      h.endsWith(".awin1.com") ||
       h === "productserve.com" ||
       h.endsWith(".productserve.com") ||
       h === "shopinfo.vteximg.com.br"
@@ -265,22 +268,37 @@
     try {
       const parsed = new URL(safe);
       if (isBlockedCrossOriginImageHost(parsed.hostname)) return fallback;
+      const p = parsed.pathname.toLowerCase();
+      if (p.endsWith(".gif") || p.includes("placeholder") || p.includes("no-image") || p.includes("noimage")) {
+        return fallback;
+      }
     } catch (_err) {
       return fallback;
     }
     return safe;
   }
 
-  function resolveCardImageUrl(item) {
-    const direct = safeRenderableImageUrl(item?.image_url, null);
-    if (direct) return direct;
+  function collectCardImageUrls(item) {
+    const out = [];
+    const seen = new Set();
+    const pushUrl = (raw) => {
+      const safe = safeRenderableImageUrl(raw, null);
+      if (!safe || seen.has(safe)) return;
+      seen.add(safe);
+      out.push(safe);
+    };
+    pushUrl(item?.image_url);
     if (Array.isArray(item?.offers)) {
       for (const off of item.offers) {
-        const alt = safeRenderableImageUrl(off?.image_url, null);
-        if (alt) return alt;
+        pushUrl(off?.image_url);
       }
     }
-    return null;
+    return out;
+  }
+
+  function resolveCardImageUrl(item) {
+    const urls = collectCardImageUrls(item);
+    return urls.length > 0 ? urls[0] : null;
   }
   function prefersReducedMotion() {
     return (
@@ -510,53 +528,94 @@
 
   const toastEl = document.getElementById("dd-toast");
   let toastTimer = null;
-  function showToast(msg) {
+  function showToast(msg, durationMs = 2300) {
     if (!toastEl || !msg) return;
     toastEl.textContent = msg;
     toastEl.classList.add("show");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2300);
+    toastTimer = setTimeout(() => toastEl.classList.remove("show"), durationMs);
   }
 
-  function copyText(text, toastMsg, btnEl) {
-    if (!text) return;
+  function syncExecCopy(text) {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.top = "0";
+      ta.style.left = "-9999px";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.focus({ preventScroll: true });
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      const copied = document.execCommand("copy");
+      document.body.removeChild(ta);
+      return Boolean(copied);
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  function showCopyFeedback(text, toastMsg, btnEl, succeeded) {
     if (btnEl && !btnEl.dataset.origLabel) {
       btnEl.dataset.origLabel = btnEl.textContent || "Copiar";
     }
     const orig = btnEl?.dataset.origLabel || "";
-    const finish = () => {
-      showToast(toastMsg || "✓ Copiado!");
-      if (!btnEl) return;
-      clearTimeout(Number(btnEl.dataset.copyTimer || 0));
-      btnEl.textContent = "✓ Copiado!";
-      btnEl.classList.add("copied");
-      const timerId = setTimeout(() => {
-        btnEl.textContent = orig;
-        btnEl.classList.remove("copied");
-      }, 1700);
-      btnEl.dataset.copyTimer = String(timerId);
-    };
-    const fallbackCopy = () => {
-      try {
-        const ta = document.createElement("textarea");
-        ta.value = text;
-        ta.setAttribute("readonly", "");
-        ta.style.position = "fixed";
-        ta.style.opacity = "0";
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand("copy");
-        document.body.removeChild(ta);
-      } catch (_err) {
-        // ignore fallback copy errors
-      }
-      finish();
-    };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(finish).catch(fallbackCopy);
-    } else {
-      fallbackCopy();
+    if (!succeeded) {
+      showToast(`Não foi possível copiar automaticamente — código: ${text}`, 3200);
+      return;
     }
+    showToast(toastMsg || "✓ Copiado!");
+    if (!btnEl) return;
+    clearTimeout(Number(btnEl.dataset.copyTimer || 0));
+    btnEl.textContent = "✓ Copiado!";
+    btnEl.classList.add("copied");
+    const timerId = setTimeout(() => {
+      btnEl.textContent = orig;
+      btnEl.classList.remove("copied");
+    }, 1700);
+    btnEl.dataset.copyTimer = String(timerId);
+  }
+
+  function copyText(text, toastMsg, btnEl) {
+    if (!text) return Promise.resolve(false);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard
+        .writeText(text)
+        .then(() => {
+          showCopyFeedback(text, toastMsg, btnEl, true);
+          return true;
+        })
+        .catch(() => {
+          const ok = syncExecCopy(text);
+          showCopyFeedback(text, toastMsg, btnEl, ok);
+          return ok;
+        });
+    }
+    const ok = syncExecCopy(text);
+    showCopyFeedback(text, toastMsg, btnEl, ok);
+    return Promise.resolve(ok);
+  }
+
+  function copyAndOpenOffer(code, toastMsg, btnEl, rawUrl, meta) {
+    const safeGoUrl = safeHttpUrl(rawUrl, null);
+    const openOffer = () => {
+      if (safeGoUrl) {
+        trackOutboundConversion(meta);
+        window.open(safeGoUrl, "_blank", "noopener,noreferrer");
+      }
+    };
+    if (code) {
+      if (syncExecCopy(code)) {
+        showCopyFeedback(code, toastMsg, btnEl, true);
+        openOffer();
+        return;
+      }
+      copyText(code, toastMsg, btnEl).finally(openOffer);
+      return;
+    }
+    openOffer();
   }
 
   async function apiFetchJson(path, signal) {
@@ -1035,6 +1094,7 @@
     if (state.provider !== baseProvider && state.category !== "coupons") params.set("provider", state.provider);
     if (normalizeText(state.store) !== normalizeText(baseStore) && state.category !== "coupons") {
       if (state.store) params.set("store", state.store);
+      else if (baseStore && state.provider === baseProvider) params.set("store", "all");
     }
     if (state.origin !== baseOrigin && state.category !== "coupons") params.set("origin", state.origin);
     if (state.minPrice && state.category !== "coupons") params.set("min_price", state.minPrice);
@@ -1527,7 +1587,9 @@
 
   function formatCouponExpiry(raw) {
     if (!raw) return "Ativo verificado";
-    const dt = new Date(raw);
+    const s = String(raw).trim();
+    const iso = /^\d{4}-\d{2}-\d{2}$/.test(s) ? `${s}T12:00:00` : s.replace(" ", "T");
+    const dt = new Date(iso);
     if (Number.isNaN(dt.getTime())) return "Ativo verificado";
     return `Até ${dt.toLocaleDateString("pt-BR")}`;
   }
@@ -1712,12 +1774,26 @@
       pillEl.textContent = item.savings_percent > 0 ? `-${item.savings_percent}% DROP` : "OFERTA DESTAQUE";
     }
     if (imgEl) {
-      const safeHeroImg = resolveCardImageUrl(item);
+      const heroImgs = collectCardImageUrls(item);
+      const safeHeroImg = heroImgs[0] || null;
+      const altHeroImgs = heroImgs.slice(1);
       imgEl.onerror = null;
+      imgEl.onload = null;
       if (safeHeroImg) {
         thumbWrap?.classList.remove("is-fallback");
-        imgEl.onerror = () => {
+        let heroFbApplied = false;
+        const handleHeroImgFail = () => {
+          if (heroFbApplied) return;
+          if (altHeroImgs.length > 0) {
+            const nextImg = altHeroImgs.shift();
+            if (nextImg) {
+              imgEl.src = nextImg;
+              return;
+            }
+          }
+          heroFbApplied = true;
           imgEl.onerror = null;
+          imgEl.onload = null;
           if (Array.isArray(fallbackQueue) && fallbackQueue.length > 0) {
             updateHeroHighlight(fallbackQueue[0], fallbackQueue.slice(1));
             return;
@@ -1725,8 +1801,17 @@
           imgEl.src = fallbackIconUrl;
           thumbWrap?.classList.add("is-fallback");
         };
+        imgEl.onerror = handleHeroImgFail;
+        imgEl.onload = () => {
+          if (imgEl.naturalWidth <= 80 || imgEl.naturalHeight <= 80) {
+            handleHeroImgFail();
+          }
+        };
         imgEl.src = safeHeroImg;
         imgEl.alt = item.title || "Oferta em destaque";
+        if (imgEl.complete && (imgEl.naturalWidth === 0 || imgEl.naturalWidth <= 80 || imgEl.naturalHeight <= 80)) {
+          handleHeroImgFail();
+        }
       } else if (Array.isArray(fallbackQueue) && fallbackQueue.length > 0) {
         updateHeroHighlight(fallbackQueue[0], fallbackQueue.slice(1));
         return;
@@ -1898,7 +1983,9 @@
     const safeDealUrl = safeHttpUrl(d.affiliate_url, "#comparador");
     const dealTargetAttrs =
       safeDealUrl !== "#comparador" ? ' target="_blank" rel="noopener noreferrer"' : "";
-    const safeImgUrl = resolveCardImageUrl(d);
+    const cardImgs = collectCardImageUrls(d);
+    const safeImgUrl = cardImgs[0] || null;
+    const altImgsJson = cardImgs.length > 1 ? escapeHtml(JSON.stringify(cardImgs.slice(1))) : "";
     const safeShareAttrUrl = safeHttpUrl(d.affiliate_url, "");
 
     const isLocalBr = d.is_local_br !== undefined ? Boolean(d.is_local_br) : d.source !== "aliexpress";
@@ -2032,7 +2119,7 @@
               ${originHtml}
             </div>
             <a class="deal-stage-link" href="${escapeHtml(safeDealUrl)}"${dealTargetAttrs}>
-              <img class="deal-img" src="${escapeHtml(safeImgUrl || fallbackIconUrl)}" alt="${escapeHtml(d.title)}" loading="lazy" referrerpolicy="no-referrer" />
+              <img class="deal-img" src="${escapeHtml(safeImgUrl || fallbackIconUrl)}" alt="${escapeHtml(d.title)}" loading="lazy" referrerpolicy="no-referrer"${altImgsJson ? ` data-alt-imgs="${altImgsJson}"` : ""} />
             </a>
             <div class="media-overlay-bottom">
               ${promoHtml}
@@ -2290,7 +2377,7 @@
             <h3>${renderStoreLogo("Amazon BR", "amazon", "md")}<span>Buscar direto na Amazon Brasil</span></h3>
             <p>A Amazon BR ainda usa links oficiais do programa Associados sem feed de preço em tempo real. Clique ao lado pra abrir a busca verificada já com o seu termo ou categoria.</p>
           </div>
-          <a class="btn btn-primary" href="${escapeHtml(safeAmzUrl)}" target="_blank" rel="noopener noreferrer">Abrir na Amazon BR ↗</a>
+          <a class="btn btn-primary" href="${escapeHtml(safeAmzUrl)}" target="_blank" rel="noopener noreferrer" data-source="amazon" data-track-store="Amazon BR" data-track-provider="amazon" data-track-title="${escapeHtml(q ? `Busca Amazon: ${q}` : "Ofertas Amazon BR")}">Abrir na Amazon BR ↗</a>
         </div>
       `;
     }
@@ -2305,27 +2392,60 @@
     loadMoreWrap?.classList.add("hidden");
   }
 
-  function bindImageFallbacks() {
-    resultsEl?.querySelectorAll("img.deal-img:not([data-bound])").forEach((img) => {
+  function bindImageFallbacks(root = resultsEl) {
+    root?.querySelectorAll("img.deal-img:not([data-bound]), img.alt-card-img:not([data-bound])").forEach((img) => {
       img.dataset.bound = "1";
-      const applyFallback = () => {
+      const mediaWrap = img.closest(".deal-media, .alt-card-media");
+      if (mediaWrap?.classList.contains("is-fallback")) {
+        img.dataset.fbApplied = "1";
+        return;
+      }
+      const applyFinalFallback = () => {
+        if (img.dataset.fbApplied === "1") return;
+        img.dataset.fbApplied = "1";
         img.src = fallbackIconUrl;
-        img.closest(".deal-media")?.classList.add("is-fallback");
+        mediaWrap?.classList.add("is-fallback");
       };
-      img.addEventListener("error", applyFallback);
+      const tryNextOrFallback = () => {
+        if (img.dataset.fbApplied === "1") return;
+        try {
+          const alts = img.dataset.altImgs ? JSON.parse(img.dataset.altImgs) : [];
+          if (Array.isArray(alts) && alts.length > 0) {
+            const next = alts.shift();
+            img.dataset.altImgs = JSON.stringify(alts);
+            const safeNext = safeRenderableImageUrl(next, null);
+            if (safeNext) {
+              img.addEventListener("error", tryNextOrFallback, { once: true });
+              img.src = safeNext;
+              return;
+            }
+          }
+        } catch (_err) {
+          // ignore malformed alt image list
+        }
+        applyFinalFallback();
+      };
+      img.addEventListener("error", tryNextOrFallback, { once: true });
       img.addEventListener("load", () => {
-        if (img.naturalWidth <= 80 || img.naturalHeight <= 80) applyFallback();
+        if (img.dataset.fbApplied === "1") return;
+        if (img.naturalWidth <= 80 || img.naturalHeight <= 80) {
+          tryNextOrFallback();
+        }
       });
+      if (img.complete && (img.naturalWidth === 0 || img.naturalWidth <= 80 || img.naturalHeight <= 80)) {
+        tryNextOrFallback();
+      }
     });
   }
 
   function updateLoadMore() {
     if (!loadMoreWrap || !loadMoreBtn) return;
-    if (!state.hasMore) {
+    if (!state.hasMore || state.offset >= MAX_PAGINATION_OFFSET) {
       loadMoreWrap.classList.add("hidden");
       return;
     }
-    const remaining = Math.max(0, state.total - state.offset);
+    const cappedTotal = state.total > 0 ? Math.min(state.total, MAX_PAGINATION_OFFSET) : 0;
+    const remaining = cappedTotal > 0 ? Math.max(0, cappedTotal - state.offset) : 0;
     const nextBatch = Math.min(PAGE_SIZE, remaining || PAGE_SIZE);
     loadMoreBtn.disabled = false;
     loadMoreBtn.textContent =
@@ -2413,8 +2533,9 @@
             .replace(/usando o cupom\s+[a-z0-9_-]+/gi, "")
             .replace(/\s{2,}/g, " ")
             .trim();
+          const src = String(c.source || "").toLowerCase();
           return `
-            <div class="coupon-pill-card" data-track-store="${escapeHtml(c.store || "")}" data-track-title="${escapeHtml(c.title || "")}">
+            <div class="coupon-pill-card" data-source="${escapeHtml(src)}" data-track-store="${escapeHtml(c.store || "")}" data-track-provider="${escapeHtml(src)}" data-track-title="${escapeHtml(c.title || "")}">
               <div class="coupon-pill-meta">
                 <span class="coupon-pill-store">${renderStoreLogo(c.store, c.source, "xs")}<span class="coupon-pill-store-name">${escapeHtml(c.store)}</span></span>
                 <span class="coupon-pill-off">${escapeHtml(badge)}</span>
@@ -2422,7 +2543,7 @@
               <div class="coupon-pill-desc" title="${escapeHtml(c.title)}">${escapeHtml(shortDesc || c.title)}</div>
               <div class="coupon-pill-foot">
                 <code class="coupon-pill-code">${escapeHtml(c.code)}</code>
-                <button type="button" class="coupon-pill-btn btn-copy-go" data-copy="${escapeHtml(c.code)}" data-url="${escapeHtml(safeUrl)}" data-track-store="${escapeHtml(c.store || "")}" data-track-title="${escapeHtml(c.title || "")}">
+                <button type="button" class="coupon-pill-btn btn-copy-go" data-copy="${escapeHtml(c.code)}" data-url="${escapeHtml(safeUrl)}" data-source="${escapeHtml(src)}" data-track-store="${escapeHtml(c.store || "")}" data-track-provider="${escapeHtml(src)}" data-track-title="${escapeHtml(c.title || "")}">
                   Copiar e ir ↗
                 </button>
               </div>
@@ -2439,12 +2560,13 @@
           e.preventDefault();
           const meta = extractTrackMeta(go);
           sendTrackEvent("coupon_copy", { ...meta, coupon_code: go.dataset.copy });
-          copyText(go.dataset.copy, `✓ Cupom ${go.dataset.copy} copiado! Finalize na aba oficial da loja que abriu.`, go);
-          const safeGoUrl = safeHttpUrl(go.dataset.url);
-          if (safeGoUrl) {
-            trackOutboundConversion(meta);
-            window.open(safeGoUrl, "_blank", "noopener,noreferrer");
-          }
+          copyAndOpenOffer(
+            go.dataset.copy,
+            `✓ Cupom ${go.dataset.copy} copiado! Finalize na aba oficial da loja que abriu.`,
+            go,
+            go.dataset.url,
+            meta
+          );
         });
       }
 
@@ -2547,6 +2669,12 @@
       return;
     }
 
+    if (append && !state.multiStoreOnly && state.offset >= MAX_PAGINATION_OFFSET) {
+      state.hasMore = false;
+      updateLoadMore();
+      return;
+    }
+
     const seq = ++requestSeq;
     activeAbortController?.abort();
     activeAbortController = new AbortController();
@@ -2626,12 +2754,15 @@
           multiStorePager.buffer.push(...matchedBatch);
           multiStorePager.allMatched.push(...matchedBatch);
           multiStorePager.rawOffset += batchItems.length;
-          multiStorePager.rawHasMore = Boolean(respData.has_more) && batchItems.length > 0;
+          multiStorePager.rawHasMore =
+            Boolean(respData.has_more) && batchItems.length > 0 && multiStorePager.rawOffset < MAX_PAGINATION_OFFSET;
           batchesFetched += 1;
         }
 
         items = multiStorePager.buffer.splice(0, PAGE_SIZE);
-        hasMore = multiStorePager.buffer.length > 0 || multiStorePager.rawHasMore;
+        hasMore =
+          (multiStorePager.buffer.length > 0 || multiStorePager.rawHasMore) &&
+          state.offset + items.length < MAX_PAGINATION_OFFSET;
         total = multiStorePager.rawHasMore
           ? 0
           : state.offset + items.length + multiStorePager.buffer.length;
@@ -2841,7 +2972,7 @@
 
       state.offset += items.length;
       state.total = total;
-      state.hasMore = hasMore;
+      state.hasMore = Boolean(hasMore) && state.offset < MAX_PAGINATION_OFFSET;
       bindImageFallbacks();
       updateLoadMore();
     } catch (err) {
@@ -2874,14 +3005,38 @@
     if (scroll) scrollToRadar(false);
   }
 
+  const catHeroH1El = document.querySelector(".cat-hero-card h1");
+  const origCatHeroH1Html = catHeroH1El ? catHeroH1El.innerHTML : "";
+
+  function clearDeeplinkCompactMode() {
+    document.body.classList.remove("is-deeplink-q");
+    if (catHeroH1El && origCatHeroH1Html) {
+      catHeroH1El.innerHTML = origCatHeroH1Html;
+    }
+  }
+
   function runSearch(q, { scroll = false } = {}) {
-    const clean = String(q || "").trim();
+    const clean = String(q || "").trim().slice(0, 160);
     closeAllAutocomplete();
+    if (clean.length === 1) {
+      showToast("Digite pelo menos 2 caracteres para buscar.");
+      return;
+    }
     if (!resultsEl) {
-      if (clean) {
-        window.location.href = `${assetPrefix}index.html?q=${encodeURIComponent(clean)}#comparador`;
+      if (clean.length >= 2) {
+        const currentParams = new URLSearchParams(window.location.search);
+        const nextParams = new URLSearchParams();
+        for (const key of PRESERVED_TRACKING_PARAMS) {
+          const val = currentParams.get(key);
+          if (val) nextParams.set(key, val);
+        }
+        nextParams.set("q", clean);
+        window.location.href = `${assetPrefix}index.html?${nextParams.toString()}#comparador`;
       }
       return;
+    }
+    if (!clean) {
+      clearDeeplinkCompactMode();
     }
     state.query = clean;
     setSearchValue(clean);
@@ -2900,6 +3055,7 @@
 
   function resetAllFilters() {
     closeAllAutocomplete();
+    clearDeeplinkCompactMode();
     state.category = baseCategory;
     state.niche = baseNiche;
     state.provider = baseProvider;
@@ -3164,22 +3320,64 @@
         img.dataset.bound = "1";
         const thumb = img.closest(".ac-prod-thumb");
         const markReady = () => thumb?.classList.add("is-loaded");
-        if (img.complete && img.naturalWidth > 0) {
+        if (thumb?.classList.contains("is-fallback")) {
+          img.dataset.fbApplied = "1";
           markReady();
-        } else {
-          img.addEventListener("load", markReady, { once: true });
+          return;
         }
-        img.addEventListener("error", () => {
+        const applyThumbFallback = () => {
+          if (img.dataset.fbApplied === "1") return;
+          img.dataset.fbApplied = "1";
           img.src = fallbackIconUrl;
           thumb?.classList.add("is-fallback", "is-loaded");
+        };
+        const tryNextOrFallback = () => {
+          if (img.dataset.fbApplied === "1") return;
+          try {
+            const alts = img.dataset.altImgs ? JSON.parse(img.dataset.altImgs) : [];
+            if (Array.isArray(alts) && alts.length > 0) {
+              const next = alts.shift();
+              img.dataset.altImgs = JSON.stringify(alts);
+              const safeNext = safeRenderableImageUrl(next, null);
+              if (safeNext) {
+                img.addEventListener("error", tryNextOrFallback, { once: true });
+                img.src = safeNext;
+                return;
+              }
+            }
+          } catch (_err) {
+            // ignore
+          }
+          applyThumbFallback();
+        };
+        img.addEventListener("error", tryNextOrFallback, { once: true });
+        img.addEventListener("load", () => {
+          if (img.dataset.fbApplied === "1") {
+            markReady();
+            return;
+          }
+          if (img.naturalWidth <= 80 || img.naturalHeight <= 80) {
+            tryNextOrFallback();
+            return;
+          }
+          markReady();
         });
+        if (img.complete) {
+          if (img.naturalWidth === 0 || img.naturalWidth <= 80 || img.naturalHeight <= 80) {
+            tryNextOrFallback();
+          } else {
+            markReady();
+          }
+        }
       });
     }
 
     function buildProductRowHtml(p, idx, rawVal, isLiveFetched = false) {
       const optId = `${listboxId}-opt-${idx}`;
       const safeUrl = safeHttpUrl(p.affiliate_url, "");
-      const resolvedImg = resolveCardImageUrl(p);
+      const thumbImgs = collectCardImageUrls(p);
+      const resolvedImg = thumbImgs[0] || null;
+      const altThumbImgsJson = thumbImgs.length > 1 ? escapeHtml(JSON.stringify(thumbImgs.slice(1))) : "";
       const safeImg = resolvedImg || fallbackIconUrl;
       const pct = Number(p.savings_percent || 0);
       const discHtml = pct >= 3 ? `<span class="ac-prod-drop">-${Math.round(pct)}%</span>` : "";
@@ -3217,7 +3415,7 @@
           data-track-price="${Number(p.best_price || 0)}"
         >
           <span class="ac-prod-thumb${isFallback ? " is-fallback" : ""}">
-            <img class="ac-prod-img" src="${escapeHtml(safeImg)}" alt="" loading="eager" referrerpolicy="no-referrer" />
+            <img class="ac-prod-img" src="${escapeHtml(safeImg)}" alt="" loading="eager" referrerpolicy="no-referrer"${altThumbImgsJson ? ` data-alt-imgs="${altThumbImgsJson}"` : ""} />
           </span>
           <span class="ac-prod-info">
             <span class="ac-prod-title">${highlightMatchHtml(p.title, rawVal)}</span>
@@ -3679,6 +3877,7 @@
   [headerSearchClear, mobileSearchClear].forEach((btn) => {
     btn?.addEventListener("click", () => {
       closeAllAutocomplete();
+      clearDeeplinkCompactMode();
       state.query = "";
       setSearchValue("");
       fetchItems({ append: false });
@@ -3783,11 +3982,11 @@
     const rm = e.target.closest("[data-remove-filter]");
     if (!rm) return;
     const k = rm.dataset.removeFilter;
-    if (k === "query") { state.query = ""; setSearchValue(""); }
+    if (k === "query") { clearDeeplinkCompactMode(); state.query = ""; setSearchValue(""); }
     else if (k === "category") state.category = baseCategory;
     else if (k === "niche") state.niche = baseNiche;
     else if (k === "platform_store") { state.provider = baseProvider; state.store = baseStore; }
-    else if (k === "provider") state.provider = baseProvider;
+    else if (k === "provider") { state.provider = baseProvider; state.store = baseStore; }
     else if (k === "store") state.store = baseStore;
     else if (k === "origin") state.origin = baseOrigin;
     else if (k === "price") { state.minPrice = ""; state.maxPrice = ""; }
@@ -3932,7 +4131,7 @@
       }
       fetch(endpoint, {
         method: "POST",
-        headers: { "Content-Type": "text/plain;charset=UTF-8", "X-DD-Client": "web-v1" },
+        headers: { "Content-Type": "text/plain;charset=UTF-8" },
         body,
         keepalive: true,
         credentials: "omit",
@@ -3953,11 +4152,11 @@
         price: el.dataset.trackPrice ? Number(el.dataset.trackPrice) : undefined,
       };
     }
-    const card = el.closest?.(".deal-card, .coupon-card");
+    const card = el.closest?.(".deal-card, .coupon-card, .coupon-pill-card");
     if (card) {
       return {
         store: card.dataset.trackStore || "",
-        provider: card.dataset.source || "",
+        provider: card.dataset.trackProvider || card.dataset.source || "",
         title: card.dataset.trackTitle || "",
         price: card.dataset.trackPrice ? Number(card.dataset.trackPrice) : undefined,
       };
@@ -4051,12 +4250,13 @@
       const meta = extractTrackMeta(go);
       sendTrackEvent("coupon_copy", { ...meta, coupon_code: go.dataset.copy });
       if (typeof window.__ddNotifyCouponCopy === "function") window.__ddNotifyCouponCopy(go.dataset.copy, meta.title);
-      copyText(go.dataset.copy, `✓ Cupom ${go.dataset.copy} copiado! Finalize na aba oficial da loja que abriu.`, go);
-      const safeGoUrl = safeHttpUrl(go.dataset.url);
-      if (safeGoUrl) {
-        trackOutboundConversion(meta);
-        window.open(safeGoUrl, "_blank", "noopener,noreferrer");
-      }
+      copyAndOpenOffer(
+        go.dataset.copy,
+        `✓ Cupom ${go.dataset.copy} copiado! Finalize na aba oficial da loja que abriu.`,
+        go,
+        go.dataset.url,
+        meta
+      );
       return;
     }
     const share = e.target.closest(".btn-share-icon");
@@ -4178,10 +4378,14 @@
     state.store = "Gigantec";
   } else if (pProvRaw && VALID_PROVIDERS.has(pProvRaw)) {
     state.provider = pProvRaw;
+    if (pProvRaw !== baseProvider && !pStoreRaw) {
+      state.store = "";
+    }
   }
   if (pStoreRaw) {
     const stNorm = normalizeText(pStoreRaw);
-    if (stNorm === "kabum" || stNorm === "kabum!") state.store = "KaBuM!";
+    if (stNorm === "all") state.store = "";
+    else if (stNorm === "kabum" || stNorm === "kabum!") state.store = "KaBuM!";
     else if (stNorm === "gigantec") state.store = "Gigantec";
     else state.store = pStoreRaw;
   }
@@ -4193,13 +4397,12 @@
   if (pCoup === "1" || pCoup === "true") state.couponOnly = true;
   if (pSort && VALID_SORTS.has(pSort)) state.sort = pSort;
   if (pQ && pQ.trim().length >= 2) {
-    state.query = pQ.trim();
+    state.query = pQ.trim().slice(0, 160);
     setSearchValue(state.query);
     document.body.classList.add("is-deeplink-q");
-    const heroH1 = document.querySelector(".cat-hero-card h1");
-    if (heroH1 && state.category !== "coupons") {
+    if (catHeroH1El && state.category !== "coupons") {
       const safeLabel = state.query.slice(0, 48);
-      heroH1.textContent =
+      catHeroH1El.textContent =
         normalizeText(baseStore) === "gigantec"
           ? `"${safeLabel}" na Gigantec — Estoque BR`
           : `Ofertas de "${safeLabel}" — Estoque BR`;
@@ -4245,7 +4448,13 @@
       deferredPrompt = null;
       return;
     }
-    if (isIOS && iosTipEl) iosTipEl.classList.remove("hidden");
+    if (isIOS) {
+      if (iosTipEl) {
+        iosTipEl.classList.remove("hidden");
+      } else {
+        showToast("No Safari: toque em Compartilhar ↑ e depois em 'Adicionar à Tela de Início'", 4500);
+      }
+    }
   }
 
   window.addEventListener("beforeinstallprompt", (e) => {
@@ -4372,7 +4581,9 @@
 
     function renderMiniCard(d) {
       const safeUrl = safeHttpUrl(d?.affiliate_url, "#comparador");
-      const imgUrl = resolveCardImageUrl(d);
+      const miniImgs = collectCardImageUrls(d);
+      const imgUrl = miniImgs[0] || null;
+      const altImgsJson = miniImgs.length > 1 ? escapeHtml(JSON.stringify(miniImgs.slice(1))) : "";
       const disc = Math.round(Number(d?.savings_percent || 0));
       const storeLabel = String(d?.store || "Loja Oficial");
       const badgeText = disc >= 5 ? `-${disc}%` : "Estoque BR";
@@ -4380,7 +4591,7 @@
         <article class="alt-card">
           <a class="alt-card-media${imgUrl ? "" : " is-fallback"}" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer nofollow sponsored" data-track-store="${escapeHtml(storeLabel)}" data-track-provider="${escapeHtml(d?.source || "")}" data-track-title="${escapeHtml(d?.title || "")}" data-track-price="${Number(d?.best_price || 0)}">
             <span class="alt-card-badge">${escapeHtml(badgeText)}</span>
-            <img src="${escapeHtml(imgUrl || fallbackIconUrl)}" alt="${escapeHtml(d?.title || "")}" loading="lazy" referrerpolicy="no-referrer" />
+            <img class="alt-card-img" src="${escapeHtml(imgUrl || fallbackIconUrl)}" alt="${escapeHtml(d?.title || "")}" loading="lazy" referrerpolicy="no-referrer"${altImgsJson ? ` data-alt-imgs="${altImgsJson}"` : ""} />
           </a>
           <div class="alt-card-body">
             <div class="alt-card-store">${renderStoreLogo(storeLabel, d?.source || "", "xs")}<span>${escapeHtml(storeLabel)}</span></div>
@@ -4406,7 +4617,7 @@
         const data = await apiFetchJson(path);
         return Array.isArray(data?.deals) ? data.deals : Array.isArray(data?.products) ? data.products : [];
       } catch (_err) {
-        return [];
+        return null;
       }
     }
 
@@ -4433,6 +4644,7 @@
         return;
       }
       gridEl.innerHTML = items.map(renderMiniCard).join("");
+      bindImageFallbacks(gridEl);
     }
 
     async function loadTab(tab) {
@@ -4441,38 +4653,61 @@
         btn.classList.toggle("active", btn.dataset.altTab === tab);
       });
       updateMoreLink(tab);
-      if (cache[tab]) {
+      if (Array.isArray(cache[tab]) && cache[tab].length > 0) {
         renderItems(cache[tab]);
         return;
       }
       gridEl.innerHTML = `<div class="alt-skel"></div><div class="alt-skel"></div><div class="alt-skel"></div>`;
+      const errMsg = "Erro temporário ao buscar ofertas. Toque na aba novamente para tentar de novo.";
       if (tab === "mix") {
         const [gig, shp, ali] = await Promise.all([
           fetchAltEndpoint("/api/deals?category=pc&provider=awin&store=Gigantec&origin=br&min_price=120&limit=6"),
           fetchAltEndpoint("/api/deals?category=pc&provider=shopee&origin=br&min_price=120&limit=6"),
           fetchAltEndpoint("/api/deals?category=pc&provider=aliexpress&origin=br&min_price=120&limit=6"),
         ]);
-        cache.gigantec = pickTopVisual(gig, 6);
-        cache.shopee = pickTopVisual(shp, 6);
-        cache.aliexpress = pickTopVisual(ali, 6);
-        cache.mix = [
-          ...pickTopVisual(gig, 2),
-          ...pickTopVisual(shp, 2),
-          ...pickTopVisual(ali, 2),
+        if (gig === null && shp === null && ali === null) {
+          renderItems([], errMsg);
+          return;
+        }
+        if (Array.isArray(gig) && gig.length > 0) cache.gigantec = pickTopVisual(gig, 6);
+        if (Array.isArray(shp) && shp.length > 0) cache.shopee = pickTopVisual(shp, 6);
+        if (Array.isArray(ali) && ali.length > 0) cache.aliexpress = pickTopVisual(ali, 6);
+        const mixItems = [
+          ...pickTopVisual(gig || [], 2),
+          ...pickTopVisual(shp || [], 2),
+          ...pickTopVisual(ali || [], 2),
         ];
-        renderItems(cache.mix);
+        if (mixItems.length > 0 && gig !== null && shp !== null && ali !== null) {
+          cache.mix = mixItems;
+        }
+        renderItems(mixItems);
       } else if (tab === "gigantec") {
         const gig = await fetchAltEndpoint("/api/deals?category=pc&provider=awin&store=Gigantec&origin=br&min_price=120&limit=8");
-        cache.gigantec = pickTopVisual(gig, 6);
-        renderItems(cache.gigantec);
+        if (gig === null) {
+          renderItems([], errMsg);
+          return;
+        }
+        const picked = pickTopVisual(gig, 6);
+        if (picked.length > 0) cache.gigantec = picked;
+        renderItems(picked);
       } else if (tab === "shopee") {
         const shp = await fetchAltEndpoint("/api/deals?category=pc&provider=shopee&origin=br&min_price=120&limit=8");
-        cache.shopee = pickTopVisual(shp, 6);
-        renderItems(cache.shopee);
+        if (shp === null) {
+          renderItems([], errMsg);
+          return;
+        }
+        const picked = pickTopVisual(shp, 6);
+        if (picked.length > 0) cache.shopee = picked;
+        renderItems(picked);
       } else if (tab === "aliexpress") {
         const ali = await fetchAltEndpoint("/api/deals?category=pc&provider=aliexpress&origin=br&min_price=120&limit=8");
-        cache.aliexpress = pickTopVisual(ali, 6);
-        renderItems(cache.aliexpress);
+        if (ali === null) {
+          renderItems([], errMsg);
+          return;
+        }
+        const picked = pickTopVisual(ali, 6);
+        if (picked.length > 0) cache.aliexpress = picked;
+        renderItems(picked);
       }
     }
 
@@ -4497,6 +4732,10 @@
       gridEl.innerHTML = `<div class="alt-skel"></div><div class="alt-skel"></div><div class="alt-skel"></div>`;
       sendTrackEvent("search", { query: q });
       const items = await fetchAltEndpoint(`/api/compare?q=${encodeURIComponent(q)}&origin=br&limit=6`);
+      if (items === null) {
+        renderItems([], "Erro temporário ao buscar ofertas agora. Tente novamente em instantes.");
+        return;
+      }
       renderItems(items, `Sem resultados em Estoque BR para "${q}". Tente um termo mais curto (ex: RTX 5060, SSD 1TB, Fifine).`);
     });
 
@@ -4570,7 +4809,7 @@
 
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register(`${assetPrefix}sw.js?v=30`).catch(() => {});
+      navigator.serviceWorker.register(`${assetPrefix}sw.js?v=31`).catch(() => {});
     });
   }
 

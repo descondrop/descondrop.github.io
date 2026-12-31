@@ -998,6 +998,10 @@ input[type="number"] {
   left: 0;
   right: 0;
   z-index: 78;
+  max-height: calc(100vh - var(--header-h));
+  max-height: calc(100dvh - 64px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   background: rgba(9, 13, 10, 0.97);
   backdrop-filter: blur(22px);
   -webkit-backdrop-filter: blur(22px);
@@ -5077,7 +5081,7 @@ footer {
 
   /* Ultra-compact mobile mode when arriving from ?q= paid/deep-link */
   .is-deeplink-q .cat-siblings,
-  .is-deeplink-q .quick-chips,
+  .is-deeplink-q .quick-chips:not(.lp3-tabs),
   .is-deeplink-q .store-hero-eyebrow,
   .is-deeplink-q #amazon-search-btn,
   .is-deeplink-q .feed-heading {
@@ -5216,6 +5220,12 @@ footer {
   padding: 0 14px;
 }
 
+@media (max-width: 430px) {
+  .coupon-code-row {
+    flex-wrap: wrap;
+  }
+}
+
 @media (max-width: 380px) {
   /* Global Illuminated Accent Spans (Home Hero + All Category Landing Heroes) */
 .accent-amber {
@@ -5270,6 +5280,11 @@ footer {
 
   .coupon-code-row {
     flex-wrap: wrap;
+  }
+
+  .media-overlay-top {
+    flex-wrap: wrap;
+    gap: 4px;
   }
 }
 
@@ -5876,6 +5891,10 @@ footer {
     flex-direction: column;
   }
 
+  .alt-compare-form input {
+    font-size: 16px;
+  }
+
   .alt-grid {
     display: flex;
     overflow-x: auto;
@@ -6160,6 +6179,10 @@ footer {
 .lp3-deal-coupon-left strong {
   font-family: var(--font-mono);
   font-size: 0.74rem;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .lp3-deal-coupon-left span {

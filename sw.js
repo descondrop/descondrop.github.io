@@ -1,4 +1,4 @@
-const CACHE_NAME = "descondrop-pwa-v30";
+const CACHE_NAME = "descondrop-pwa-v31";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
@@ -19,9 +19,9 @@ const PRECACHE_URLS = [
   "./categorias/ssds-e-memorias.html",
   "./categorias/mangas.html",
   "./categorias/mangas-seinen-e-classicos.html",
-  "./styles.css?v=28",
-  "./app.js?v=28",
-  "./lp-3stores.js?v=2",
+  "./styles.css?v=29",
+  "./app.js?v=29",
+  "./lp-3stores.js?v=3",
   "./manifest.webmanifest",
   "./assets/favicon.png",
   "./assets/icon128.png",
@@ -43,7 +43,11 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(PRECACHE_URLS))
+      .then((cache) =>
+        Promise.allSettled(
+          PRECACHE_URLS.map((url) => cache.add(url).catch(() => {}))
+        )
+      )
       .then(() => self.skipWaiting())
       .catch(() => self.skipWaiting())
   );
@@ -78,9 +82,10 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Network-first para HTML, CSS e JS (garante atualizações instantâneas com fallback offline)
+  // Network-first para HTML, CSS e JS (garante atualizações instantâneas com fallback offline sem MIME poisoning)
+  const isNavigate = req.mode === "navigate";
   if (
-    req.mode === "navigate" ||
+    isNavigate ||
     url.pathname.endsWith(".html") ||
     url.pathname.endsWith(".js") ||
     url.pathname.endsWith(".css") ||
@@ -95,7 +100,14 @@ self.addEventListener("fetch", (event) => {
           }
           return res;
         })
-        .catch(() => caches.match(req).then((r) => r || caches.match("./index.html")))
+        .catch(() => {
+          if (isNavigate) {
+            return caches
+              .match(req, { ignoreSearch: true })
+              .then((r) => r || caches.match("./index.html"));
+          }
+          return caches.match(req).then((r) => r || Response.error());
+        })
     );
     return;
   }
@@ -104,13 +116,15 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     caches.match(req).then((cached) => {
       if (cached) return cached;
-      return fetch(req).then((res) => {
-        if (res && res.status === 200 && res.type === "basic") {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
-        }
-        return res;
-      });
+      return fetch(req)
+        .then((res) => {
+          if (res && res.status === 200 && res.type === "basic") {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => Response.error());
     })
   );
 });

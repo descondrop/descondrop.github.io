@@ -80,7 +80,9 @@
 
   function formatExpiry(raw) {
     if (!raw) return "Ativo hoje";
-    const dt = new Date(String(raw).replace(" ", "T"));
+    const s = String(raw).trim();
+    const iso = /^\d{4}-\d{2}-\d{2}$/.test(s) ? `${s}T12:00:00` : s.replace(" ", "T");
+    const dt = new Date(iso);
     if (Number.isNaN(dt.getTime())) return "Ativo hoje";
     return `Até ${dt.toLocaleDateString("pt-BR")}`;
   }
@@ -148,13 +150,14 @@
     return out;
   }
 
-  function isAllowedThreeStoreOffer(off) {
+  function isAllowedThreeStoreOffer(off, { requireLocalBr = true } = {}) {
     if (!off || typeof off !== "object") return false;
     const src = String(off.source || "").trim().toLowerCase();
     const st = normalizeText(off.store);
     const url = String(off.affiliate_url || "");
     if (!safeHttpUrl(url, null)) return false;
-    if (isKabumText(st) || isKabumUrl(url)) return false;
+    if (isKabumText(st) || isKabumText(off.title) || isKabumUrl(url)) return false;
+    if (requireLocalBr && off.is_local_br === false) return false;
     if (src === "shopee" || src === "aliexpress") return true;
     if (src === "awin") return st.includes("gigantec");
     return false;
@@ -164,36 +167,48 @@
     return EXCLUDED_NOISE_RE.test(normalizeText(`${title || ""} ${store || ""}`));
   }
 
-  function sanitizeAndReproject(item, { allowSearchNoise = false } = {}) {
+  function sanitizeAndReproject(item, { allowSearchNoise = false, requireLocalBr = true } = {}) {
     if (!item || typeof item !== "object") return null;
+    if (isKabumText(item.title)) return null;
     if (!allowSearchNoise && isNoiseItem(item.title, item.store)) return null;
 
     // Extract clean HD images BEFORE stripping non-3-store sibling links
     const hdImgs = collectCandidateImageUrls(item);
 
     const rawOffers = Array.isArray(item.offers) ? item.offers : [];
-    const primaryAllowed = isAllowedThreeStoreOffer(item);
+    const primaryAllowed = isAllowedThreeStoreOffer(item, { requireLocalBr });
     const eligibleOffers = [];
     if (primaryAllowed) {
       eligibleOffers.push({
         ...item,
         price: Number(item.best_price || item.price || 0),
+        _isPrimary: true,
       });
     }
     rawOffers.forEach((off) => {
-      if (isAllowedThreeStoreOffer(off) && !isNoiseItem(off.title || item.title, off.store)) {
+      const candidate = { ...off, title: off?.title || item.title };
+      if (
+        isAllowedThreeStoreOffer(candidate, { requireLocalBr }) &&
+        !isNoiseItem(candidate.title, candidate.store)
+      ) {
         eligibleOffers.push({
           ...off,
           price: Number(off.price || off.best_price || 0),
+          _isPrimary: false,
         });
       }
     });
 
     if (!eligibleOffers.length) return null;
 
-    eligibleOffers.sort((a, b) => (Number(a.price) || 999999) - (Number(b.price) || 999999));
+    eligibleOffers.sort((a, b) => {
+      const brDiff = (b.is_local_br !== false ? 1 : 0) - (a.is_local_br !== false ? 1 : 0);
+      if (brDiff !== 0) return brDiff;
+      return (Number(a.price) || 999999) - (Number(b.price) || 999999);
+    });
 
-    const chosen = primaryAllowed ? eligibleOffers[0] : eligibleOffers[0];
+    const chosen = eligibleOffers[0];
+    const fromPrimary = Boolean(primaryAllowed && chosen._isPrimary);
     const chosenStoreNorm = normalizeText(chosen.store);
     const distinctSiblings = [];
     const seenStores = new Set([chosenStoreNorm]);
@@ -201,42 +216,64 @@
       const sn = normalizeText(o.store);
       if (!sn || seenStores.has(sn)) return;
       seenStores.add(sn);
-      distinctSiblings.push(o);
+      const { _isPrimary: _discard, ...cleanSibling } = o;
+      distinctSiblings.push(cleanSibling);
     });
 
-    const price = Number(chosen.price || chosen.best_price || item.best_price || 0);
+    const price = Number(chosen.price || chosen.best_price || (fromPrimary ? item.best_price : 0) || 0);
     if (!Number.isFinite(price) || price <= 0) return null;
 
-    const refPrice = Number(chosen.original_price || item.reference_price || 0);
+    const refPrice = fromPrimary
+      ? Number(chosen.original_price || chosen.reference_price || item.reference_price || 0)
+      : Number(chosen.original_price || chosen.reference_price || 0);
     const savingsPct =
       refPrice > price
         ? Math.min(85, Math.round(((refPrice - price) / refPrice) * 100))
-        : Number(item.savings_percent || 0);
+        : fromPrimary
+        ? Number(chosen.savings_percent ?? item.savings_percent ?? 0)
+        : Number(chosen.savings_percent || 0);
+
+    const srcNorm = String(chosen.source || (fromPrimary ? item.source : "") || "").toLowerCase();
+    const chosenIsLocalBr =
+      chosen.is_local_br !== undefined
+        ? Boolean(chosen.is_local_br)
+        : fromPrimary
+        ? item.is_local_br !== false
+        : requireLocalBr
+        ? true
+        : srcNorm !== "aliexpress";
 
     return {
-      ...item,
+      canonical_key: item.canonical_key || "",
+      category: item.category || "pc",
+      niche: item.niche || "",
       title: chosen.title || item.title || "",
-      store: chosen.store || item.store || "",
-      source: String(chosen.source || item.source || "").toLowerCase(),
+      store: chosen.store || (fromPrimary ? item.store : "") || "",
+      source: srcNorm,
       best_price: price,
       reference_price: refPrice > price ? refPrice : 0,
       savings_percent: savingsPct,
-      affiliate_url: chosen.affiliate_url || item.affiliate_url || "",
-      promo_code_info: chosen.promo_code_info || item.promo_code_info || null,
-      coupon: chosen.coupon || item.coupon || null,
-      coupon_code: chosen.coupon_code || item.coupon_code || null,
-      is_official_store: Boolean(chosen.is_official_store ?? item.is_official_store),
-      is_local_br: chosen.is_local_br !== undefined ? Boolean(chosen.is_local_br) : item.is_local_br !== false,
-      rating: chosen.rating || item.rating || "",
-      sales_count: Number(chosen.sales_count ?? item.sales_count ?? 0),
+      affiliate_url: chosen.affiliate_url || (fromPrimary ? item.affiliate_url : "") || "",
+      promo_code_info: fromPrimary
+        ? chosen.promo_code_info || item.promo_code_info || null
+        : chosen.promo_code_info || null,
+      coupon: fromPrimary ? chosen.coupon || item.coupon || null : chosen.coupon || null,
+      coupon_code: fromPrimary ? chosen.coupon_code || item.coupon_code || null : chosen.coupon_code || null,
+      promo_tag: fromPrimary ? chosen.promo_tag || item.promo_tag || "" : chosen.promo_tag || "",
+      is_official_store: fromPrimary
+        ? Boolean(chosen.is_official_store ?? item.is_official_store)
+        : Boolean(chosen.is_official_store),
+      is_lowest_30d: fromPrimary
+        ? Boolean(chosen.is_lowest_30d ?? item.is_lowest_30d)
+        : Boolean(chosen.is_lowest_30d),
+      avg_price_30d: fromPrimary ? chosen.avg_price_30d ?? item.avg_price_30d ?? null : chosen.avg_price_30d ?? null,
+      is_local_br: chosenIsLocalBr,
+      rating: fromPrimary ? chosen.rating || item.rating || "" : chosen.rating || "",
+      sales_count: fromPrimary ? Number(chosen.sales_count ?? item.sales_count ?? 0) : Number(chosen.sales_count || 0),
       offers: distinctSiblings,
       _hdImgs: hdImgs,
       _storeBucket:
-        String(chosen.source || item.source || "").toLowerCase() === "shopee"
-          ? "shopee"
-          : String(chosen.source || item.source || "").toLowerCase() === "aliexpress"
-          ? "aliexpress"
-          : "gigantec",
+        srcNorm === "shopee" ? "shopee" : srcNorm === "aliexpress" ? "aliexpress" : "gigantec",
     };
   }
 
@@ -348,11 +385,12 @@
 
   function renderHwFallbackInner(item) {
     const spec = getHardwareFallbackSpec(item);
+    const originText = item?.is_local_br === false ? "Envio Internacional" : "Estoque BR";
     return (
       `<div class="lp3-hw-fallback">` +
       `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${spec.svg}</svg>` +
       `<span class="lp3-hw-fallback-cat">${escapeHtml(spec.label)}</span>` +
-      `<span class="lp3-hw-fallback-store">${escapeHtml(item?.store || "Loja Oficial BR")} · Estoque BR</span>` +
+      `<span class="lp3-hw-fallback-store">${escapeHtml(item?.store || "Loja Oficial BR")} · ${originText}</span>` +
       `</div>`
     );
   }
@@ -382,15 +420,47 @@
       }
       const ref = (document.referrer || "").toLowerCase();
       const ua = (navigator.userAgent || "").toLowerCase();
-      if (utmSource.includes("telegram") || ref.includes("t.me/")) return save("telegram");
-      if (utmSource.includes("instagram") || ref.includes("instagram.com") || ua.includes("instagram")) return save("instagram");
-      if (utmSource.includes("whatsapp") || ref.includes("wa.me")) return save("whatsapp");
-      if (ref.includes("google.") || ref.includes("bing.com") || ref.includes("duckduckgo.com")) return save("organic");
+      if (utmSource.includes("telegram") || ref.includes("t.me/") || ref.includes("telegram")) return save("telegram");
+      if (
+        utmSource.includes("instagram") ||
+        utmSource === "ig" ||
+        ref.includes("instagram.com") ||
+        ref.includes("l.instagram.com") ||
+        ua.includes("instagram")
+      ) {
+        return save("instagram");
+      }
+      if (
+        utmSource.includes("whatsapp") ||
+        utmSource === "wpp" ||
+        ref.includes("wa.me") ||
+        ref.includes("whatsapp")
+      ) {
+        return save("whatsapp");
+      }
+      if (
+        ref.includes("google.") ||
+        ref.includes("bing.com") ||
+        ref.includes("duckduckgo.com") ||
+        ref.includes("search.yahoo.") ||
+        ref.includes("ecosia.org")
+      ) {
+        return save("organic");
+      }
       try {
         const stored = window.sessionStorage.getItem("dd_traffic_channel");
         if (stored && stored !== "direct") return stored;
       } catch (_err) {}
-      return "direct";
+      if (!ref) return "direct";
+      try {
+        const refHost = new URL(ref).hostname.toLowerCase();
+        if (refHost === window.location.hostname.toLowerCase() || refHost.endsWith(".descondrop.com")) {
+          return "direct";
+        }
+      } catch (_err) {
+        return "direct";
+      }
+      return save("referral");
     } catch (_err) {
       return "direct";
     }
@@ -511,43 +581,66 @@
     toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2500);
   }
 
-  function copyText(text, toastMsg, btnEl) {
-    if (!text) return;
+  function syncExecCopy(text) {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.top = "0";
+      ta.style.left = "-9999px";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.focus({ preventScroll: true });
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      const copied = document.execCommand("copy");
+      document.body.removeChild(ta);
+      return Boolean(copied);
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  function showCopyFeedback(text, toastMsg, btnEl, succeeded) {
     if (btnEl && !btnEl.dataset.origLabel) {
       btnEl.dataset.origLabel = btnEl.textContent || "Copiar";
     }
     const orig = btnEl?.dataset.origLabel || "";
-    const finish = () => {
-      showToast(toastMsg || `✓ Cupom ${text} copiado!`);
-      if (!btnEl) return;
-      clearTimeout(Number(btnEl.dataset.copyTimer || 0));
-      btnEl.textContent = "✓ Copiado!";
-      btnEl.classList.add("copied");
-      const timerId = setTimeout(() => {
-        btnEl.textContent = orig;
-        btnEl.classList.remove("copied");
-      }, 1800);
-      btnEl.dataset.copyTimer = String(timerId);
-    };
-    const fallbackCopy = () => {
-      try {
-        const ta = document.createElement("textarea");
-        ta.value = text;
-        ta.setAttribute("readonly", "");
-        ta.style.position = "fixed";
-        ta.style.opacity = "0";
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand("copy");
-        document.body.removeChild(ta);
-      } catch (_err) {}
-      finish();
-    };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(finish).catch(fallbackCopy);
-    } else {
-      fallbackCopy();
+    if (!succeeded) {
+      showToast(`Não foi possível copiar automaticamente — use o código: ${text}`);
+      return;
     }
+    showToast(toastMsg || `✓ Cupom ${text} copiado!`);
+    if (!btnEl) return;
+    clearTimeout(Number(btnEl.dataset.copyTimer || 0));
+    btnEl.textContent = "✓ Copiado!";
+    btnEl.classList.add("copied");
+    const timerId = setTimeout(() => {
+      btnEl.textContent = orig;
+      btnEl.classList.remove("copied");
+    }, 1800);
+    btnEl.dataset.copyTimer = String(timerId);
+  }
+
+  function copyText(text, toastMsg, btnEl) {
+    if (!text) return Promise.resolve(false);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard
+        .writeText(text)
+        .then(() => {
+          showCopyFeedback(text, toastMsg, btnEl, true);
+          return true;
+        })
+        .catch(() => {
+          const ok = syncExecCopy(text);
+          showCopyFeedback(text, toastMsg, btnEl, ok);
+          return ok;
+        });
+    }
+    const ok = syncExecCopy(text);
+    showCopyFeedback(text, toastMsg, btnEl, ok);
+    return Promise.resolve(ok);
   }
 
   async function apiFetchJson(path, signal) {
@@ -682,6 +775,7 @@
   const loadMoreWrap = document.getElementById("lp-load-more-wrap");
   const loadMoreBtn = document.getElementById("lp-load-more-btn");
   const heroH1 = document.getElementById("lp-hero-h1");
+  const origHeroH1Html = heroH1 ? heroH1.innerHTML : "";
   const scrollTopBtn = document.getElementById("scroll-top-btn");
   const mobileMenuToggle = document.getElementById("mobile-menu-toggle");
   const mobileDrawer = document.getElementById("mobile-drawer");
@@ -756,7 +850,8 @@
     const safeUrl = safeHttpUrl(d.affiliate_url, "#ofertas");
     const targetAttrs = safeUrl !== "#ofertas" ? ' target="_blank" rel="noopener noreferrer nofollow sponsored"' : "";
     const pct = Number(d.savings_percent || 0);
-    const dropText = pct >= 5 ? `-${pct}%` : "ESTOQUE BR";
+    const isLocalBr = d.is_local_br !== false;
+    const dropText = pct >= 5 ? `-${pct}%` : isLocalBr ? "ESTOQUE BR" : "OFERTA";
     const hotClass = pct >= 25 ? " hot-drop" : "";
     const firstImg = d._hdImgs[0] || null;
     const altImgsJson = d._hdImgs.length > 1 ? escapeHtml(JSON.stringify(d._hdImgs.slice(1))) : "";
@@ -795,14 +890,17 @@
 
     const officialBadge = d.is_official_store ? `<span class="official-store-tag">✓ Oficial</span>` : "";
     const brLabel = d.source === "aliexpress" ? "Estoque BR" : "Sem taxa";
+    const originBadgeHtml = isLocalBr
+      ? `<span class="origin-badge br">${BR_FLAG_SVG}<span>${brLabel}</span></span>`
+      : `<span class="origin-badge intl" title="Envio internacional — sujeito a impostos de importação"><span>🌐 Envio Internacional</span></span>`;
 
     return `
-      <article class="deal-card lp3-card" data-source="${escapeHtml(d.source)}" data-track-store="${escapeHtml(d.store)}" data-track-provider="${escapeHtml(d.source)}" data-track-title="${escapeHtml(d.title)}" data-track-price="${Number(d.best_price || 0)}" style="--stagger:${Math.min(idx, 7) * 28}ms">
+      <article class="deal-card lp3-card" data-source="${escapeHtml(d.source)}" data-is-local-br="${isLocalBr ? "1" : "0"}" data-track-store="${escapeHtml(d.store)}" data-track-provider="${escapeHtml(d.source)}" data-track-title="${escapeHtml(d.title)}" data-track-price="${Number(d.best_price || 0)}" style="--stagger:${Math.min(idx, 7) * 28}ms">
         <div class="deal-media${firstImg ? "" : " is-hw-fallback"}">
           <div class="deal-stage">
             <div class="media-overlay-top">
               <span class="drop-badge${hotClass}">${escapeHtml(dropText)}</span>
-              <span class="origin-badge br">${BR_FLAG_SVG}<span>${brLabel}</span></span>
+              ${originBadgeHtml}
             </div>
             ${mediaInnerHtml}
           </div>
@@ -857,6 +955,7 @@
           link.innerHTML = renderHwFallbackInner({
             title: card?.dataset?.trackTitle || "",
             store: card?.dataset?.trackStore || "Loja Oficial BR",
+            is_local_br: card?.dataset?.isLocalBr !== "0",
           });
         }
       };
@@ -918,14 +1017,23 @@
       btn.classList.toggle("active", btn.dataset.lpSort === lpState.sort);
     });
 
+    const list = getActiveList();
+    const hasIntl = list.some((d) => d.is_local_br === false);
+    const hasBr = list.some((d) => d.is_local_br !== false);
+
     if (lpState.query) {
       activeSearchBar?.classList.remove("hidden");
-      if (activeSearchLabel) activeSearchLabel.textContent = `Resultados em Estoque BR para "${lpState.query}"`;
+      if (activeSearchLabel) {
+        activeSearchLabel.textContent = !hasIntl
+          ? `Resultados em Estoque BR para "${lpState.query}"`
+          : hasBr
+          ? `Resultados em Estoque BR + Envio Internacional para "${lpState.query}"`
+          : `Resultados com Envio Internacional para "${lpState.query}"`;
+      }
     } else {
       activeSearchBar?.classList.add("hidden");
     }
 
-    const list = getActiveList();
     if (!list.length) {
       if (subtitleEl) {
         subtitleEl.textContent = lpState.query
@@ -974,13 +1082,17 @@
   }
 
   async function runSearch(rawQuery) {
-    const q = String(rawQuery || "").trim();
+    const q = String(rawQuery || "").trim().slice(0, 160);
     lpState.query = q;
     lpState.shown = PAGE_STEP;
     syncSearchInputs(q);
 
     if (q.length < 2) {
       lpState.searchResults = null;
+      document.body.classList.remove("is-deeplink-q");
+      if (heroH1 && origHeroH1Html) {
+        heroH1.innerHTML = origHeroH1Html;
+      }
       renderGrid();
       return;
     }
@@ -1002,7 +1114,9 @@
         searchAbort.signal
       );
       let rawProducts = Array.isArray(data?.products) ? data.products : [];
-      let clean = rawProducts.map((p) => sanitizeAndReproject(p, { allowSearchNoise: true })).filter(Boolean);
+      let clean = rawProducts
+        .map((p) => sanitizeAndReproject(p, { allowSearchNoise: true, requireLocalBr: true }))
+        .filter(Boolean);
 
       if (clean.length < 4) {
         const dataAll = await apiFetchJson(
@@ -1010,7 +1124,7 @@
           searchAbort.signal
         );
         const extra = (Array.isArray(dataAll?.products) ? dataAll.products : [])
-          .map((p) => sanitizeAndReproject(p, { allowSearchNoise: true }))
+          .map((p) => sanitizeAndReproject(p, { allowSearchNoise: true, requireLocalBr: false }))
           .filter(Boolean);
         const seen = new Set(clean.map((c) => `${c.store}|${c.title}`));
         extra.forEach((e) => {
@@ -1022,8 +1136,10 @@
         });
       }
 
-      // Prioritize items with valid HD photos first
+      // Prioritize BR items first, then items with valid HD photos, then lowest price
       clean.sort((a, b) => {
+        const brDiff = (b.is_local_br !== false ? 1 : 0) - (a.is_local_br !== false ? 1 : 0);
+        if (brDiff !== 0) return brDiff;
         const imgDiff = (b._hdImgs.length > 0 ? 1 : 0) - (a._hdImgs.length > 0 ? 1 : 0);
         if (imgDiff !== 0) return imgDiff;
         return Number(a.best_price || 0) - Number(b.best_price || 0);
@@ -1085,7 +1201,7 @@
       // 1) Future-proof non-KaBuM coupons from /api/coupons
       if (couponsResp.status === "fulfilled" && Array.isArray(couponsResp.value?.coupons)) {
         couponsResp.value.coupons.forEach((c) => {
-          if (!c?.code || isKabumText(c.store) || isKabumUrl(c.affiliate_url)) return;
+          if (!c?.code || isKabumText(c.store) || isKabumText(c.title) || isKabumUrl(c.affiliate_url)) return;
           const safeUrl = safeHttpUrl(c.affiliate_url, null);
           if (!safeUrl) return;
           const st = normalizeText(c.store);
@@ -1200,15 +1316,25 @@
   function handleCopyAndGo(btn) {
     const code = btn.dataset.copy || "";
     const meta = extractTrackMeta(btn);
+    const safeUrl = safeHttpUrl(btn.dataset.url, null);
+    const openOffer = () => {
+      if (safeUrl) {
+        trackOutboundConversion(meta);
+        window.open(safeUrl, "_blank", "noopener,noreferrer");
+      }
+    };
     if (code) {
       sendTrackEvent("coupon_copy", { ...meta, coupon_code: code });
-      copyText(code, `✓ Cupom ${code} copiado! Cole no checkout da loja que abriu.`, btn);
+      const msg = `✓ Cupom ${code} copiado! Cole no checkout da loja que abriu.`;
+      if (syncExecCopy(code)) {
+        showCopyFeedback(code, msg, btn, true);
+        openOffer();
+        return;
+      }
+      copyText(code, msg, btn).finally(openOffer);
+      return;
     }
-    const safeUrl = safeHttpUrl(btn.dataset.url, null);
-    if (safeUrl) {
-      trackOutboundConversion(meta);
-      window.open(safeUrl, "_blank", "noopener,noreferrer");
-    }
+    openOffer();
   }
 
   couponsRailEl?.addEventListener("click", (e) => {
@@ -1277,7 +1403,7 @@
   if (initTab !== "all") {
     lpState.tab = initTab;
   }
-  const initQ = String(qs.get("q") || "").trim();
+  const initQ = String(qs.get("q") || "").trim().slice(0, 160);
   if (initQ.length >= 2) {
     lpState.query = initQ;
     syncSearchInputs(initQ);
@@ -1289,7 +1415,7 @@
 
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register(`${assetPrefix}sw.js?v=30`).catch(() => {});
+      navigator.serviceWorker.register(`${assetPrefix}sw.js?v=31`).catch(() => {});
     });
   }
 
