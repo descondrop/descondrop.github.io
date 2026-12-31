@@ -248,7 +248,15 @@
 
   function isBlockedCrossOriginImageHost(hostname) {
     const h = String(hostname || "").toLowerCase();
-    return h === "gigantec.com.br" || h.endsWith(".gigantec.com.br");
+    return (
+      h === "gigantec.com.br" ||
+      h.endsWith(".gigantec.com.br") ||
+      h === "images.awin.com" ||
+      h.endsWith(".awin.com") ||
+      h === "productserve.com" ||
+      h.endsWith(".productserve.com") ||
+      h === "shopinfo.vteximg.com.br"
+    );
   }
 
   function safeRenderableImageUrl(raw, fallback = null) {
@@ -2300,9 +2308,13 @@
   function bindImageFallbacks() {
     resultsEl?.querySelectorAll("img.deal-img:not([data-bound])").forEach((img) => {
       img.dataset.bound = "1";
-      img.addEventListener("error", () => {
+      const applyFallback = () => {
         img.src = fallbackIconUrl;
         img.closest(".deal-media")?.classList.add("is-fallback");
+      };
+      img.addEventListener("error", applyFallback);
+      img.addEventListener("load", () => {
+        if (img.naturalWidth <= 80 || img.naturalHeight <= 80) applyFallback();
       });
     });
   }
@@ -4391,8 +4403,7 @@
 
     async function fetchAltEndpoint(path) {
       try {
-        const res = await apiFetch(path);
-        const data = await res.json();
+        const data = await apiFetchJson(path);
         return Array.isArray(data?.deals) ? data.deals : Array.isArray(data?.products) ? data.products : [];
       } catch (_err) {
         return [];
@@ -4559,7 +4570,7 @@
 
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register(`${assetPrefix}sw.js?v=29`).catch(() => {});
+      navigator.serviceWorker.register(`${assetPrefix}sw.js?v=30`).catch(() => {});
     });
   }
 

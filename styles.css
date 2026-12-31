@@ -5895,6 +5895,535 @@ footer {
   }
 }
 
+/* ==================== 3-STORE HIGH-CRO LANDING PAGE (pc-gamer-br.html) ==================== */
+.lp3-hero-card {
+  background:
+    radial-gradient(circle at 92% 10%, rgba(163, 230, 53, 0.16), transparent 46%),
+    radial-gradient(circle at 8% 100%, rgba(245, 158, 11, 0.16), transparent 44%),
+    var(--surface-1);
+}
+
+.lp3-trust-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.lp3-verified-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--lime-bright);
+  background: rgba(132, 204, 22, 0.12);
+  border: 1px solid rgba(163, 230, 53, 0.35);
+}
+
+.lp3-coupons-section {
+  padding: 4px 0 10px;
+}
+
+.lp3-coupons-box {
+  padding: 12px 14px;
+  border-radius: 16px;
+}
+
+.lp3-coupons-head {
+  margin-bottom: 10px;
+}
+
+.lp3-coupons-hint {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.lp3-coupons-rail {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+}
+
+.lp3-coupon-card {
+  background: linear-gradient(160deg, rgba(19, 30, 23, 0.96), rgba(11, 17, 13, 0.98));
+  border: 1px solid rgba(245, 158, 11, 0.34);
+  border-radius: 13px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lp3-coupon-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lp3-coupon-store {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-soft);
+}
+
+.lp3-coupon-off {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(163, 230, 53, 0.16);
+  border: 1px solid rgba(163, 230, 53, 0.45);
+  color: var(--lime-bright);
+}
+
+.lp3-coupon-item {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lp3-coupon-rules {
+  font-size: 0.69rem;
+  color: var(--muted);
+  line-height: 1.2;
+}
+
+.lp3-coupon-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.lp3-coupon-code {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 4px 8px;
+  border-radius: 7px;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px dashed rgba(245, 158, 11, 0.55);
+  color: var(--amber-bright);
+}
+
+.lp3-copy-go-btn {
+  padding: 6px 10px;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.lp3-coupon-skel {
+  height: 102px;
+  border-radius: 13px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.lp3-tabs {
+  margin-bottom: 10px;
+}
+
+.lp3-tabs .chip.active {
+  background: rgba(163, 230, 53, 0.18);
+  border-color: rgba(163, 230, 53, 0.55);
+  color: var(--lime-bright);
+}
+
+.lp3-search-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.lp3-search-bar .mobile-search-wrap {
+  flex: 1;
+}
+
+.lp3-desktop-chips {
+  margin-bottom: 10px;
+}
+
+.lp3-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.lp3-sort-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.lp3-sort-btn {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-1);
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.lp3-sort-btn.active {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.5);
+  color: var(--amber-bright);
+}
+
+.lp3-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.lp3-skel {
+  height: 310px;
+  border-radius: 16px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.lp3-empty {
+  grid-column: 1 / -1;
+}
+
+.lp3-card .deal-media {
+  height: 172px;
+}
+
+.lp3-store-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.lp3-social {
+  font-family: var(--font-mono);
+  font-size: 0.69rem;
+  color: var(--muted);
+}
+
+.lp3-deal-coupon {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px dashed rgba(245, 158, 11, 0.55);
+  background: rgba(245, 158, 11, 0.11);
+  color: var(--amber-bright);
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.lp3-deal-coupon:hover {
+  background: rgba(245, 158, 11, 0.2);
+  border-color: var(--amber-bright);
+}
+
+.lp3-deal-coupon-left {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  font-size: 0.69rem;
+  line-height: 1.2;
+}
+
+.lp3-deal-coupon-left strong {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+}
+
+.lp3-deal-coupon-left span {
+  color: var(--text-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lp3-deal-coupon-cta {
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: var(--amber);
+  color: #070a08;
+  flex-shrink: 0;
+}
+
+.lp3-card-foot {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lp3-price-col {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.lp3-cta-lime {
+  width: 100%;
+  justify-content: center;
+  background: linear-gradient(135deg, #bef264 0%, #a3e635 55%, #84cc16 100%);
+  color: #070a08;
+  border: 1px solid rgba(190, 242, 100, 0.65);
+  font-weight: 800;
+  box-shadow: 0 6px 18px rgba(132, 204, 22, 0.22);
+}
+
+.lp3-cta-lime:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.deal-media.is-hw-fallback .deal-stage {
+  background: linear-gradient(145deg, #0f1d2e 0%, #0a121c 100%);
+  border-color: rgba(56, 189, 248, 0.3);
+  box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.36);
+}
+
+.lp3-hw-fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  text-align: center;
+  color: #7dd3fc;
+  padding: 6px;
+}
+
+.lp3-hw-fallback svg {
+  width: 36px;
+  height: 36px;
+  opacity: 0.92;
+}
+
+.lp3-hw-fallback-cat {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.lp3-hw-fallback-store {
+  font-size: 0.65rem;
+  color: var(--muted);
+}
+
+.lp3-retention {
+  margin-top: 18px;
+}
+
+@media (max-width: 1160px) {
+  .lp3-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 880px) {
+  .lp3-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  body.page-lp-3stores {
+    --header-h: 50px;
+    padding-bottom: 24px;
+  }
+
+  .page-lp-3stores .lp3-desktop-chips,
+  .page-lp-3stores .lp3-desktop-only,
+  .page-lp-3stores .lp3-coupons-hint,
+  .page-lp-3stores .lp3-social {
+    display: none !important;
+  }
+
+  .page-lp-3stores .lp3-hero {
+    padding: 6px 0 4px;
+  }
+
+  .page-lp-3stores .lp3-hero-card {
+    padding: 9px 12px;
+  }
+
+  .page-lp-3stores .lp3-trust-line {
+    margin-bottom: 5px;
+    gap: 6px;
+  }
+
+  .page-lp-3stores .lp3-verified-pill {
+    font-size: 0.68rem;
+    padding: 3px 8px;
+  }
+
+  .page-lp-3stores .cat-hero-card h1 {
+    font-size: 1.12rem;
+    line-height: 1.18;
+    margin: 0;
+  }
+
+  .page-lp-3stores .lp3-coupons-section {
+    padding: 2px 0 6px;
+  }
+
+  .page-lp-3stores .lp3-coupons-box {
+    padding: 9px 10px;
+    border-radius: 13px;
+  }
+
+  .page-lp-3stores .lp3-coupons-head {
+    margin-bottom: 7px;
+  }
+
+  .page-lp-3stores .lp3-coupons-rail {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 8px;
+  }
+
+  .page-lp-3stores .lp3-coupons-rail::-webkit-scrollbar {
+    display: none;
+  }
+
+  .page-lp-3stores .lp3-coupon-card {
+    flex: 0 0 264px;
+    scroll-snap-align: start;
+    padding: 8px 10px;
+    gap: 4px;
+  }
+
+  .page-lp-3stores .lp3-tabs {
+    margin-bottom: 7px;
+  }
+
+  .page-lp-3stores .lp3-search-bar {
+    margin-bottom: 6px;
+  }
+
+  .page-lp-3stores .lp3-search-bar input {
+    font-size: 16px;
+  }
+
+  .page-lp-3stores .lp3-toolbar {
+    margin-bottom: 8px;
+    gap: 6px;
+  }
+
+  .page-lp-3stores .lp3-sort-btn {
+    padding: 4px 8px;
+    font-size: 0.7rem;
+  }
+
+  .page-lp-3stores .lp3-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .page-lp-3stores .lp3-card {
+    border-radius: 13px;
+  }
+
+  .page-lp-3stores .lp3-card .deal-media {
+    height: 114px;
+    padding: 6px 6px 0;
+  }
+
+  .page-lp-3stores .lp3-card .deal-stage {
+    padding: 8px;
+    border-radius: 9px;
+  }
+
+  .page-lp-3stores .lp3-card .deal-body {
+    padding: 8px 9px 9px;
+    gap: 6px;
+  }
+
+  .page-lp-3stores .lp3-card .deal-title {
+    font-size: 0.76rem;
+    line-height: 1.24;
+    min-height: 1.9rem;
+  }
+
+  .page-lp-3stores .lp3-card .deal-store-name {
+    font-size: 0.7rem;
+  }
+
+  .page-lp-3stores .lp3-card .official-store-tag {
+    display: none;
+  }
+
+  .page-lp-3stores .lp3-card .deal-now {
+    font-size: 1.04rem;
+  }
+
+  .page-lp-3stores .lp3-card .deal-old {
+    font-size: 0.68rem;
+  }
+
+  .page-lp-3stores .lp3-card .deal-cta {
+    height: 34px;
+    padding: 0 8px;
+    font-size: 0.76rem;
+    border-radius: 8px;
+  }
+
+  .page-lp-3stores .lp3-card .drop-badge,
+  .page-lp-3stores .lp3-card .origin-badge {
+    font-size: 0.6rem;
+    padding: 2px 5px;
+  }
+
+  .page-lp-3stores .lp3-deal-coupon {
+    padding: 5px 6px;
+  }
+
+  .page-lp-3stores .lp3-deal-coupon-left span {
+    display: none;
+  }
+
+  .page-lp-3stores .lp3-hw-fallback svg {
+    width: 26px;
+    height: 26px;
+  }
+}
+
 /* Respect Reduced Motion */
 @media (prefers-reduced-motion: reduce) {
   *,
