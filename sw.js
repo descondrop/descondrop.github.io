@@ -21,7 +21,7 @@ const PRECACHE_URLS = [
   "./categorias/mangas-seinen-e-classicos.html",
   "./styles.css?v=28",
   "./app.js?v=28",
-  "./lp-3stores.js?v=1",
+  "./lp-3stores.js?v=2",
   "./manifest.webmanifest",
   "./assets/favicon.png",
   "./assets/icon128.png",
