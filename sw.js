@@ -1,4 +1,4 @@
-const CACHE_NAME = "descondrop-pwa-v31";
+const CACHE_NAME = "descondrop-pwa-v32";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
@@ -19,9 +19,9 @@ const PRECACHE_URLS = [
   "./categorias/ssds-e-memorias.html",
   "./categorias/mangas.html",
   "./categorias/mangas-seinen-e-classicos.html",
-  "./styles.css?v=29",
-  "./app.js?v=29",
-  "./lp-3stores.js?v=3",
+  "./styles.css?v=30",
+  "./app.js?v=30",
+  "./lp-3stores.js?v=4",
   "./manifest.webmanifest",
   "./assets/favicon.png",
   "./assets/icon128.png",

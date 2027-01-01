@@ -41,7 +41,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700;800&family=Space+Grotesk:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="../styles.css?v=29" />
+  <link rel="stylesheet" href="../styles.css?v=30" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -219,6 +219,17 @@
           <button type="button" class="chip" data-lp-tab="hardware-br" role="tab" aria-selected="false">⚡ Hardware BR</button>
         </div>
 
+        <div id="lp-niche-chips" class="quick-chips lp3-niche-chips" role="group" aria-label="Filtrar por nicho de hardware">
+          <button type="button" class="chip active" data-lp-niche="all" aria-pressed="true">Todos</button>
+          <button type="button" class="chip" data-lp-niche="gpu" aria-pressed="false">🎮 Placas de Vídeo</button>
+          <button type="button" class="chip" data-lp-niche="cpu" aria-pressed="false">⚡ Processadores</button>
+          <button type="button" class="chip" data-lp-niche="storage" aria-pressed="false">🚀 SSDs &amp; RAM</button>
+          <button type="button" class="chip" data-lp-niche="monitor" aria-pressed="false">🖥️ Monitores</button>
+          <button type="button" class="chip" data-lp-niche="peripherals" aria-pressed="false">⌨️ Periféricos</button>
+          <button type="button" class="chip" data-lp-niche="setup" aria-pressed="false">🎙️ Setup</button>
+          <button type="button" class="chip" data-lp-niche="consoles" aria-pressed="false">🕹️ Consoles</button>
+        </div>
+
         <form id="lp-search-form" class="lp3-search-bar" role="search">
           <div class="mobile-search-wrap">
             <svg class="cmd-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -350,6 +361,6 @@
   <button type="button" id="scroll-top-btn" class="scroll-top-btn hidden" aria-label="Voltar ao topo">↑</button>
   <div id="dd-toast" class="dd-toast" role="status" aria-live="polite"></div>
 
-  <script src="../lp-3stores.js?v=3" defer></script>
+  <script src="../lp-3stores.js?v=4" defer></script>
 </body>
 </html>

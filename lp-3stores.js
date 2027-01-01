@@ -5,6 +5,28 @@
   const GOOGLE_ADS_OUTBOUND_SEND_TO = "AW-18641721657/dCY4CN2w8s4dELmyiLlF";
   const GOOGLE_ADS_RETENTION_SEND_TO = "AW-18641721657/08b0CKSxv9EdELmyiLlF";
   const PAGE_STEP = 16;
+  const BATCH_LIMIT = 48;
+  const MAX_SERVER_OFFSET = 5000;
+  const VALID_LP_NICHES = new Set([
+    "all",
+    "gpu",
+    "cpu",
+    "storage",
+    "monitor",
+    "peripherals",
+    "setup",
+    "consoles",
+  ]);
+  const LP_NICHE_LABELS = {
+    all: "Todos",
+    gpu: "Placas de Vídeo",
+    cpu: "Processadores",
+    storage: "SSDs & RAM",
+    monitor: "Monitores",
+    peripherals: "Periféricos",
+    setup: "Setup & Áudio",
+    consoles: "Consoles & Controles",
+  };
 
   const assetPrefix = String(document.body?.dataset?.assetPrefix || "../");
   const fallbackIconUrl = `${assetPrefix}assets/icon128.png`;
@@ -47,6 +69,21 @@
       // reject malformed or non-http URLs
     }
     return fallback;
+  }
+
+  function resolveOutboundUrl(item, fallback = null) {
+    if (item && String(item.source || "").toLowerCase() === "aliexpress" && typeof item.go_url === "string") {
+      const goPath = item.go_url.trim();
+      if (goPath.startsWith("/go/")) {
+        const base = API_ENDPOINTS[0] || "https://api.descondrop.com";
+        const safeGo = safeHttpUrl(`${base}${goPath}`, null);
+        if (safeGo) return safeGo;
+      } else {
+        const safeDirectGo = safeHttpUrl(goPath, null);
+        if (safeDirectGo) return safeDirectGo;
+      }
+    }
+    return safeHttpUrl(item?.affiliate_url, fallback);
   }
 
   function escapeHtml(str) {
@@ -254,6 +291,7 @@
       reference_price: refPrice > price ? refPrice : 0,
       savings_percent: savingsPct,
       affiliate_url: chosen.affiliate_url || (fromPrimary ? item.affiliate_url : "") || "",
+      go_url: chosen.go_url || (fromPrimary ? item.go_url : null) || null,
       promo_code_info: fromPrimary
         ? chosen.promo_code_info || item.promo_code_info || null
         : chosen.promo_code_info || null,
@@ -379,6 +417,15 @@
     }
     if (n === "storage" || /\b(ssd|nvme|memoria|ddr4|ddr5|ram)\b/.test(t)) {
       return { label: "SSD & Memória", svg: '<rect x="4" y="6" width="16" height="12" rx="2"/><path d="M8 10h8M8 14h5"/>' };
+    }
+    if (n === "setup" || /\b(microfone|fifine|webcam|stream|soundbar|caixa de som|cadeira|mesa)\b/.test(t)) {
+      return { label: "Setup & Áudio", svg: '<rect x="9" y="3" width="6" height="10" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4M8 21h8"/>' };
+    }
+    if (n === "consoles" || /\b(controle|gamepad|joystick|ps5|xbox|nintendo|switch|dualsense)\b/.test(t)) {
+      return { label: "Consoles & Controles", svg: '<rect x="2.5" y="7" width="19" height="10" rx="4"/><path d="M7.5 10v4M5.5 12h4"/><circle cx="15.5" cy="11" r="0.9"/><circle cx="17.5" cy="13" r="0.9"/>' };
+    }
+    if (n === "peripherals" || /\b(teclado|mouse|headset|fone)\b/.test(t)) {
+      return { label: "Periféricos Gamer", svg: '<rect x="2.5" y="6.5" width="19" height="11" rx="2"/><path d="M6 10.5h.01M9.5 10.5h.01M13 10.5h.01M16.5 10.5h.01M7.5 14h9"/>' };
     }
     return { label: "Hardware Oficial", svg: '<path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5M2 12l10 5 10-5"/>' };
   }
@@ -724,16 +771,18 @@
   }
 
   function interleaveThreeStores(shopeeList, aliList, gigList) {
+    // Keep ALL valid Gigantec offers (HD images prioritized first, never discarding gigRest!)
     const gigHd = gigList.filter((d) => d._hdImgs.length > 0);
     const gigRest = gigList.filter((d) => d._hdImgs.length === 0);
-    const gPool = gigHd.length >= 6 ? gigHd : [...gigHd, ...gigRest];
+    const gPool = [...gigHd, ...gigRest];
     const queues = [shopeeList, aliList, gPool];
     const idx = [0, 0, 0];
     const out = [];
     const seenKeys = new Set();
 
+    const maxRounds = shopeeList.length + aliList.length + gPool.length + 10;
     let guard = 0;
-    while (guard < 200) {
+    while (guard < maxRounds) {
       guard += 1;
       let progressed = false;
       for (let q = 0; q < 3; q += 1) {
@@ -758,6 +807,7 @@
   const couponsRailEl = document.getElementById("lp-coupons-rail");
   const couponsCountEl = document.getElementById("lp-coupons-count");
   const tabsWrap = document.getElementById("lp-store-tabs");
+  const nicheWrap = document.getElementById("lp-niche-chips");
   const sortWrap = document.getElementById("lp-sort-pills");
   const quickChipsWrap = document.getElementById("lp-quick-chips");
   const searchForm = document.getElementById("lp-search-form");
@@ -782,15 +832,25 @@
 
   const lpState = {
     tab: "all",
+    niche: "all",
     sort: "default",
     query: "",
     shown: PAGE_STEP,
     pools: { all: [], shopee: [], aliexpress: [], gigantec: [] },
+    paging: {
+      shopee: { offset: 0, hasMore: false, total: 0 },
+      aliexpress: { offset: 0, hasMore: false, total: 0 },
+      gigantec: { offset: 0, hasMore: false, total: 0 },
+    },
     searchResults: null,
+    searchPaging: { offset: 0, hasMore: false, origin: "br", total: 0 },
     loadingSearch: false,
+    loadingMore: false,
+    feedSeq: 0,
   };
 
   let searchAbort = null;
+  let feedAbort = null;
 
   function syncSearchInputs(val) {
     if (searchInput && searchInput.value !== val) searchInput.value = val;
@@ -847,7 +907,7 @@
   }
 
   function buildDealCardHtml(d, idx) {
-    const safeUrl = safeHttpUrl(d.affiliate_url, "#ofertas");
+    const safeUrl = resolveOutboundUrl(d, "#ofertas");
     const targetAttrs = safeUrl !== "#ofertas" ? ' target="_blank" rel="noopener noreferrer nofollow sponsored"' : "";
     const pct = Number(d.savings_percent || 0);
     const isLocalBr = d.is_local_br !== false;
@@ -895,7 +955,7 @@
       : `<span class="origin-badge intl" title="Envio internacional — sujeito a impostos de importação"><span>🌐 Envio Internacional</span></span>`;
 
     return `
-      <article class="deal-card lp3-card" data-source="${escapeHtml(d.source)}" data-is-local-br="${isLocalBr ? "1" : "0"}" data-track-store="${escapeHtml(d.store)}" data-track-provider="${escapeHtml(d.source)}" data-track-title="${escapeHtml(d.title)}" data-track-price="${Number(d.best_price || 0)}" style="--stagger:${Math.min(idx, 7) * 28}ms">
+      <article class="deal-card lp3-card" data-source="${escapeHtml(d.source)}" data-niche="${escapeHtml(d.niche || "")}" data-is-local-br="${isLocalBr ? "1" : "0"}" data-track-store="${escapeHtml(d.store)}" data-track-provider="${escapeHtml(d.source)}" data-track-title="${escapeHtml(d.title)}" data-track-price="${Number(d.best_price || 0)}" style="--stagger:${Math.min(idx, 7) * 28}ms">
         <div class="deal-media${firstImg ? "" : " is-hw-fallback"}">
           <div class="deal-stage">
             <div class="media-overlay-top">
@@ -955,6 +1015,7 @@
           link.innerHTML = renderHwFallbackInner({
             title: card?.dataset?.trackTitle || "",
             store: card?.dataset?.trackStore || "Loja Oficial BR",
+            niche: card?.dataset?.niche || "",
             is_local_br: card?.dataset?.isLocalBr !== "0",
           });
         }
@@ -1005,6 +1066,20 @@
     return TAB_ALIAS_MAP[String(raw || "").trim().toLowerCase()] || "all";
   }
 
+  function getActiveServerBuckets() {
+    if (lpState.tab === "all") return ["shopee", "aliexpress", "gigantec"];
+    return [lpState.tab];
+  }
+
+  function hasServerMoreForActiveView() {
+    if (lpState.searchResults !== null) {
+      return Boolean(lpState.searchPaging.hasMore && lpState.searchPaging.offset < MAX_SERVER_OFFSET);
+    }
+    return getActiveServerBuckets().some(
+      (b) => Boolean(lpState.paging[b]?.hasMore) && Number(lpState.paging[b]?.offset || 0) < MAX_SERVER_OFFSET
+    );
+  }
+
   function renderGrid() {
     if (!gridEl) return;
 
@@ -1012,6 +1087,11 @@
       const active = resolveTabKey(btn.dataset.lpTab) === lpState.tab;
       btn.classList.toggle("active", active);
       btn.setAttribute("aria-selected", String(active));
+    });
+    nicheWrap?.querySelectorAll("[data-lp-niche]").forEach((btn) => {
+      const active = String(btn.dataset.lpNiche || "all") === lpState.niche;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", String(active));
     });
     sortWrap?.querySelectorAll("[data-lp-sort]").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.lpSort === lpState.sort);
@@ -1060,20 +1140,33 @@
       aliexpress: "Estoque BR + Cupons ativos",
       gigantec: "Hardware Nacional · Garantia BR",
     };
+    const nicheSuffix =
+      lpState.niche !== "all" && LP_NICHE_LABELS[lpState.niche]
+        ? ` · ${LP_NICHE_LABELS[lpState.niche]}`
+        : "";
+    const serverMore = hasServerMoreForActiveView();
 
     if (subtitleEl) {
+      const countText = serverMore ? `${list.length}+` : `${list.length}`;
       subtitleEl.textContent = lpState.query
-        ? `${list.length} ${list.length === 1 ? "oferta encontrada" : "ofertas encontradas"} para "${lpState.query}"`
-        : `${list.length} ofertas verificadas · ${tabLabels[lpState.tab] || "Estoque BR"}`;
+        ? `${countText} ${list.length === 1 ? "oferta encontrada" : "ofertas encontradas"} para "${lpState.query}"`
+        : `${countText} ofertas verificadas${nicheSuffix} · ${tabLabels[lpState.tab] || "Estoque BR"}`;
     }
 
     gridEl.innerHTML = visible.map((item, idx) => buildDealCardHtml(item, idx)).join("");
     bindCardImages();
 
     if (loadMoreWrap && loadMoreBtn) {
-      const remaining = list.length - visible.length;
-      if (remaining > 0) {
-        loadMoreBtn.textContent = `Carregar mais (+${Math.min(PAGE_STEP, remaining)} • restam ${remaining})`;
+      const bufferedRemaining = Math.max(0, list.length - visible.length);
+      if (lpState.loadingMore) {
+        loadMoreBtn.disabled = true;
+        loadMoreBtn.textContent = "Carregando mais ofertas...";
+        loadMoreWrap.classList.remove("hidden");
+      } else if (bufferedRemaining > 0 || serverMore) {
+        loadMoreBtn.disabled = false;
+        loadMoreBtn.textContent = serverMore
+          ? `Carregar mais ofertas (+${PAGE_STEP})`
+          : `Carregar mais (+${Math.min(PAGE_STEP, bufferedRemaining)} • restam ${bufferedRemaining})`;
         loadMoreWrap.classList.remove("hidden");
       } else {
         loadMoreWrap.classList.add("hidden");
@@ -1085,6 +1178,7 @@
     const q = String(rawQuery || "").trim().slice(0, 160);
     lpState.query = q;
     lpState.shown = PAGE_STEP;
+    lpState.searchPaging = { offset: 0, hasMore: false, origin: "br", total: 0 };
     syncSearchInputs(q);
 
     if (q.length < 2) {
@@ -1110,20 +1204,25 @@
 
     try {
       const data = await apiFetchJson(
-        `/api/compare?q=${encodeURIComponent(q)}&origin=br&limit=36`,
+        `/api/compare?q=${encodeURIComponent(q)}&origin=br&limit=36&offset=0`,
         searchAbort.signal
       );
       let rawProducts = Array.isArray(data?.products) ? data.products : [];
       let clean = rawProducts
         .map((p) => sanitizeAndReproject(p, { allowSearchNoise: true, requireLocalBr: true }))
         .filter(Boolean);
+      let searchOrigin = "br";
+      let searchOffset = rawProducts.length;
+      let searchHasMore = Boolean(data?.has_more) && rawProducts.length > 0;
+      let searchTotal = Number(data?.total_products || rawProducts.length);
 
       if (clean.length < 4) {
         const dataAll = await apiFetchJson(
-          `/api/compare?q=${encodeURIComponent(q)}&origin=all&limit=24`,
+          `/api/compare?q=${encodeURIComponent(q)}&origin=all&limit=24&offset=0`,
           searchAbort.signal
         );
-        const extra = (Array.isArray(dataAll?.products) ? dataAll.products : [])
+        const rawAll = Array.isArray(dataAll?.products) ? dataAll.products : [];
+        const extra = rawAll
           .map((p) => sanitizeAndReproject(p, { allowSearchNoise: true, requireLocalBr: false }))
           .filter(Boolean);
         const seen = new Set(clean.map((c) => `${c.store}|${c.title}`));
@@ -1134,6 +1233,10 @@
             clean.push(e);
           }
         });
+        searchOrigin = "all";
+        searchOffset = rawAll.length;
+        searchHasMore = Boolean(dataAll?.has_more) && rawAll.length > 0;
+        searchTotal = Number(dataAll?.total_products || rawAll.length);
       }
 
       // Prioritize BR items first, then items with valid HD photos, then lowest price
@@ -1146,122 +1249,302 @@
       });
 
       lpState.searchResults = clean;
+      lpState.searchPaging = {
+        offset: searchOffset,
+        hasMore: searchHasMore,
+        origin: searchOrigin,
+        total: searchTotal,
+      };
       lpState.loadingSearch = false;
       renderGrid();
     } catch (err) {
       if (err && err.name === "AbortError") return;
       lpState.loadingSearch = false;
       lpState.searchResults = [];
+      lpState.searchPaging = { offset: 0, hasMore: false, origin: "br", total: 0 };
       renderGrid();
     }
   }
 
-  async function bootFeeds() {
+  function buildStoreFeedPath(bucket, offset) {
+    const qs = new URLSearchParams({
+      category: "pc",
+      origin: "br",
+      sort: lpState.sort,
+      limit: String(BATCH_LIMIT),
+      offset: String(offset),
+    });
+    if (lpState.niche !== "all") {
+      qs.set("niche", lpState.niche);
+    }
+    if (bucket === "shopee") {
+      qs.set("provider", "shopee");
+      qs.set("min_price", "95");
+    } else if (bucket === "aliexpress") {
+      qs.set("provider", "aliexpress");
+      qs.set("min_price", "85");
+    } else {
+      qs.set("provider", "awin");
+      qs.set("store", "Gigantec");
+      qs.set("min_price", "100");
+    }
+    return `/api/deals?${qs.toString()}`;
+  }
+
+  function scoreBucketItem(bucket, item) {
+    if (bucket === "shopee") return scoreShopee(item);
+    if (bucket === "aliexpress") return scoreAliBr(item);
+    return scoreGigantec(item);
+  }
+
+  function mergeBucketDeals(bucket, rawDeals, { reset = false } = {}) {
+    const existing = reset ? [] : lpState.pools[bucket] || [];
+    const seen = new Set(
+      existing.map((d) => String(d.canonical_key || `${d.store}|${d.title}|${d.best_price}`))
+    );
+    const additions = [];
+    for (const raw of rawDeals) {
+      const clean = sanitizeAndReproject(raw);
+      if (!clean || clean._storeBucket !== bucket) continue;
+      const key = String(clean.canonical_key || `${clean.store}|${clean.title}|${clean.best_price}`);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      additions.push(clean);
+    }
+    if (lpState.sort === "default") {
+      additions.sort((a, b) => scoreBucketItem(bucket, b) - scoreBucketItem(bucket, a));
+    }
+    lpState.pools[bucket] = reset ? additions : [...existing, ...additions];
+  }
+
+  function rebuildCombinedPool() {
+    lpState.pools.all = interleaveThreeStores(
+      lpState.pools.shopee,
+      lpState.pools.aliexpress,
+      lpState.pools.gigantec
+    );
+  }
+
+  async function fetchBucketPage(bucket, offset, signal) {
+    const data = await apiFetchJson(buildStoreFeedPath(bucket, offset), signal);
+    const rawDeals = Array.isArray(data?.deals) ? data.deals : [];
+    const nextOffset = offset + rawDeals.length;
+    const total = Number(data?.total || nextOffset);
+    const hasMore = Boolean(data?.has_more) && rawDeals.length > 0 && nextOffset < MAX_SERVER_OFFSET;
+    return { rawDeals, nextOffset, total, hasMore };
+  }
+
+  async function loadFeeds({ includePromoStrip = false } = {}) {
+    feedAbort?.abort();
+    feedAbort = new AbortController();
+    const signal = feedAbort.signal;
+    const mySeq = ++lpState.feedSeq;
+
+    lpState.shown = PAGE_STEP;
+    lpState.loadingMore = false;
+    lpState.pools = { all: [], shopee: [], aliexpress: [], gigantec: [] };
+    lpState.paging = {
+      shopee: { offset: 0, hasMore: false, total: 0 },
+      aliexpress: { offset: 0, hasMore: false, total: 0 },
+      gigantec: { offset: 0, hasMore: false, total: 0 },
+    };
+
+    if (!lpState.query) {
+      if (subtitleEl) {
+        const nicheLabel = lpState.niche !== "all" ? LP_NICHE_LABELS[lpState.niche] : "PC Gamer BR";
+        subtitleEl.textContent = `Carregando ofertas verificadas de ${nicheLabel}...`;
+      }
+      if (gridEl) {
+        gridEl.innerHTML = `<div class="lp3-skel"></div><div class="lp3-skel"></div><div class="lp3-skel"></div><div class="lp3-skel"></div><div class="lp3-skel"></div><div class="lp3-skel"></div>`;
+      }
+      loadMoreWrap?.classList.add("hidden");
+    }
+
     try {
-      const [shopeeResp, aliResp, gigDefResp, aliPromoResp, couponsResp] = await Promise.allSettled([
-        apiFetchJson("/api/deals?category=pc&provider=shopee&origin=br&min_price=95&sort=default&limit=48"),
-        apiFetchJson("/api/deals?category=pc&provider=aliexpress&origin=br&min_price=85&sort=default&limit=48"),
-        apiFetchJson("/api/deals?category=pc&provider=awin&store=Gigantec&origin=br&min_price=100&sort=default&limit=48"),
-        apiFetchJson("/api/deals?category=pc&provider=aliexpress&origin=br&coupon_only=true&limit=24"),
-        apiFetchJson("/api/coupons"),
-      ]);
-
-      const extractDeals = (res) =>
-        res.status === "fulfilled" && Array.isArray(res.value?.deals) ? res.value.deals : [];
-
-      const shopeeClean = extractDeals(shopeeResp)
-        .map((d) => sanitizeAndReproject(d))
-        .filter((d) => d && d._storeBucket === "shopee")
-        .sort((a, b) => scoreShopee(b) - scoreShopee(a));
-
-      const aliClean = extractDeals(aliResp)
-        .map((d) => sanitizeAndReproject(d))
-        .filter((d) => d && d._storeBucket === "aliexpress")
-        .sort((a, b) => scoreAliBr(b) - scoreAliBr(a));
-
-      const gigClean = extractDeals(gigDefResp)
-        .map((d) => sanitizeAndReproject(d))
-        .filter((d) => d && d._storeBucket === "gigantec")
-        .sort((a, b) => scoreGigantec(b) - scoreGigantec(a));
-
-      lpState.pools.shopee = shopeeClean;
-      lpState.pools.aliexpress = aliClean;
-      lpState.pools.gigantec = gigClean;
-      lpState.pools.all = interleaveThreeStores(shopeeClean, aliClean, gigClean);
-
-      const totalCount = lpState.pools.all.length;
-      if (statusTextEl && totalCount > 0) {
-        statusTextEl.textContent = `${totalCount} drops BR`;
+      const reqs = [
+        fetchBucketPage("shopee", 0, signal),
+        fetchBucketPage("aliexpress", 0, signal),
+        fetchBucketPage("gigantec", 0, signal),
+      ];
+      if (includePromoStrip) {
+        reqs.push(
+          apiFetchJson("/api/deals?category=pc&provider=aliexpress&origin=br&coupon_only=true&limit=24", signal),
+          apiFetchJson("/api/coupons", signal)
+        );
       }
 
-      // Build clean Live PC Gamer Promo Code Strip (strictly non-KaBuM, non-noise!)
-      const promoEntries = [];
-      const seenPromoKeys = new Set();
+      const settled = await Promise.allSettled(reqs);
+      if (mySeq !== lpState.feedSeq) return;
 
-      // 1) Future-proof non-KaBuM coupons from /api/coupons
-      if (couponsResp.status === "fulfilled" && Array.isArray(couponsResp.value?.coupons)) {
-        couponsResp.value.coupons.forEach((c) => {
-          if (!c?.code || isKabumText(c.store) || isKabumText(c.title) || isKabumUrl(c.affiliate_url)) return;
-          const safeUrl = safeHttpUrl(c.affiliate_url, null);
-          if (!safeUrl) return;
-          const st = normalizeText(c.store);
-          if (!st.includes("gigantec") && !st.includes("shopee") && !st.includes("aliexpress")) return;
-          const key = `${c.code}|${c.store}`;
+      const [shopeeRes, aliRes, gigRes, aliPromoResp, couponsResp] = settled;
+      const buckets = [
+        ["shopee", shopeeRes],
+        ["aliexpress", aliRes],
+        ["gigantec", gigRes],
+      ];
+
+      let aliRawForPromo = [];
+      for (const [bName, res] of buckets) {
+        if (res.status === "fulfilled" && res.value) {
+          if (bName === "aliexpress") aliRawForPromo = res.value.rawDeals;
+          mergeBucketDeals(bName, res.value.rawDeals, { reset: true });
+          lpState.paging[bName] = {
+            offset: res.value.nextOffset,
+            hasMore: res.value.hasMore,
+            total: res.value.total,
+          };
+        }
+      }
+
+      rebuildCombinedPool();
+
+      const totalKnown =
+        Number(lpState.paging.shopee.total || lpState.pools.shopee.length) +
+        Number(lpState.paging.aliexpress.total || lpState.pools.aliexpress.length) +
+        Number(lpState.paging.gigantec.total || lpState.pools.gigantec.length);
+      if (includePromoStrip && statusTextEl && totalKnown > 0) {
+        statusTextEl.textContent = `${totalKnown.toLocaleString("pt-BR")} drops BR`;
+      }
+
+      if (includePromoStrip) {
+        // Build clean Live PC Gamer Promo Code Strip (strictly non-KaBuM, non-noise!)
+        const promoEntries = [];
+        const seenPromoKeys = new Set();
+
+        // 1) Future-proof non-KaBuM coupons from /api/coupons
+        if (couponsResp && couponsResp.status === "fulfilled" && Array.isArray(couponsResp.value?.coupons)) {
+          couponsResp.value.coupons.forEach((c) => {
+            if (!c?.code || isKabumText(c.store) || isKabumText(c.title) || isKabumUrl(c.affiliate_url)) return;
+            const safeUrl = safeHttpUrl(c.affiliate_url, null);
+            if (!safeUrl) return;
+            const st = normalizeText(c.store);
+            if (!st.includes("gigantec") && !st.includes("shopee") && !st.includes("aliexpress")) return;
+            const key = `${c.code}|${c.store}`;
+            if (seenPromoKeys.has(key)) return;
+            seenPromoKeys.add(key);
+            promoEntries.push({
+              code: String(c.code).trim(),
+              store: c.store,
+              source: String(c.source || "awin").toLowerCase(),
+              title: c.title || `Cupom ${c.code}`,
+              shortTitle: String(c.title || `Cupom ${c.code}`).slice(0, 48),
+              discountText: "CUPOM ATIVO",
+              minSpendText: "",
+              expiresAt: c.expires_at || "",
+              affiliate_url: safeUrl,
+              price: 0,
+            });
+          });
+        }
+
+        // 2) Live PC Gamer AliExpress Estoque BR offers with verified promo codes
+        const aliPromoDeals =
+          aliPromoResp && aliPromoResp.status === "fulfilled" && Array.isArray(aliPromoResp.value?.deals)
+            ? aliPromoResp.value.deals
+            : [];
+        const promoDealsPool = [...aliPromoDeals, ...aliRawForPromo];
+        promoDealsPool.forEach((raw) => {
+          const clean = sanitizeAndReproject(raw);
+          if (!clean || clean._storeBucket !== "aliexpress") return;
+          const coup = extractDealCoupon(clean);
+          if (!coup || !coup.code) return;
+          const key = `${coup.code}|${clean.canonical_key || clean.title}`;
           if (seenPromoKeys.has(key)) return;
           seenPromoKeys.add(key);
+          const shortTitle = String(clean.title || "")
+            .replace(/^\[.*?\]\s*/g, "")
+            .slice(0, 44)
+            .trim();
           promoEntries.push({
-            code: String(c.code).trim(),
-            store: c.store,
-            source: String(c.source || "awin").toLowerCase(),
-            title: c.title || `Cupom ${c.code}`,
-            shortTitle: String(c.title || `Cupom ${c.code}`).slice(0, 48),
-            discountText: "CUPOM ATIVO",
-            minSpendText: "",
-            expiresAt: c.expires_at || "",
-            affiliate_url: safeUrl,
-            price: 0,
+            code: coup.code,
+            store: clean.store || "AliExpress BR",
+            source: "aliexpress",
+            title: clean.title,
+            shortTitle: shortTitle.length < String(clean.title || "").length ? `${shortTitle}…` : shortTitle,
+            discountText: coup.discountText,
+            minSpendText: coup.minSpendText,
+            expiresAt: coup.expiresAt,
+            affiliate_url: resolveOutboundUrl(clean, clean.affiliate_url),
+            price: Number(clean.best_price || 0),
           });
         });
+
+        renderPromoStrip(promoEntries.slice(0, 5));
       }
-
-      // 2) Live PC Gamer AliExpress Estoque BR offers with verified promo codes
-      const promoDealsPool = [...extractDeals(aliPromoResp), ...extractDeals(aliResp)];
-      promoDealsPool.forEach((raw) => {
-        const clean = sanitizeAndReproject(raw);
-        if (!clean || clean._storeBucket !== "aliexpress") return;
-        const coup = extractDealCoupon(clean);
-        if (!coup || !coup.code) return;
-        const key = `${coup.code}|${clean.canonical_key || clean.title}`;
-        if (seenPromoKeys.has(key)) return;
-        seenPromoKeys.add(key);
-        const shortTitle = String(clean.title || "")
-          .replace(/^\[.*?\]\s*/g, "")
-          .slice(0, 44)
-          .trim();
-        promoEntries.push({
-          code: coup.code,
-          store: clean.store || "AliExpress BR",
-          source: "aliexpress",
-          title: clean.title,
-          shortTitle: shortTitle.length < String(clean.title || "").length ? `${shortTitle}…` : shortTitle,
-          discountText: coup.discountText,
-          minSpendText: coup.minSpendText,
-          expiresAt: coup.expiresAt,
-          affiliate_url: clean.affiliate_url,
-          price: Number(clean.best_price || 0),
-        });
-      });
-
-      renderPromoStrip(promoEntries.slice(0, 5));
 
       if (!lpState.query) {
         renderGrid();
       }
-    } catch (_err) {
+    } catch (err) {
+      if (err && err.name === "AbortError") return;
       if (subtitleEl) subtitleEl.textContent = "Não foi possível carregar as ofertas agora.";
       if (gridEl) {
         gridEl.innerHTML = `<div class="empty-state lp3-empty"><p>Erro temporário ao conectar no radar. Recarregue a página em alguns segundos.</p></div>`;
       }
+    }
+  }
+
+  async function fetchMoreFromServer() {
+    if (lpState.loadingMore || !hasServerMoreForActiveView()) return;
+    lpState.loadingMore = true;
+    renderGrid();
+
+    try {
+      if (lpState.searchResults !== null) {
+        const sp = lpState.searchPaging;
+        const data = await apiFetchJson(
+          `/api/compare?q=${encodeURIComponent(lpState.query)}&origin=${encodeURIComponent(sp.origin)}&limit=36&offset=${sp.offset}`
+        );
+        const rawProducts = Array.isArray(data?.products) ? data.products : [];
+        const extra = rawProducts
+          .map((p) =>
+            sanitizeAndReproject(p, {
+              allowSearchNoise: true,
+              requireLocalBr: sp.origin === "br",
+            })
+          )
+          .filter(Boolean);
+        const seen = new Set(lpState.searchResults.map((c) => `${c.store}|${c.title}|${c.best_price}`));
+        extra.forEach((e) => {
+          const k = `${e.store}|${e.title}|${e.best_price}`;
+          if (!seen.has(k)) {
+            seen.add(k);
+            lpState.searchResults.push(e);
+          }
+        });
+        sp.offset += rawProducts.length;
+        sp.hasMore = Boolean(data?.has_more) && rawProducts.length > 0 && sp.offset < MAX_SERVER_OFFSET;
+      } else {
+        const mySeq = lpState.feedSeq;
+        const targetBuckets = getActiveServerBuckets().filter(
+          (b) => lpState.paging[b]?.hasMore && lpState.paging[b].offset < MAX_SERVER_OFFSET
+        );
+        if (targetBuckets.length) {
+          const results = await Promise.allSettled(
+            targetBuckets.map((b) => fetchBucketPage(b, lpState.paging[b].offset))
+          );
+          if (mySeq !== lpState.feedSeq) return;
+          targetBuckets.forEach((b, idx) => {
+            const res = results[idx];
+            if (res.status === "fulfilled" && res.value) {
+              mergeBucketDeals(b, res.value.rawDeals, { reset: false });
+              lpState.paging[b] = {
+                offset: res.value.nextOffset,
+                hasMore: res.value.hasMore,
+                total: res.value.total,
+              };
+            } else {
+              lpState.paging[b].hasMore = false;
+            }
+          });
+          rebuildCombinedPool();
+        }
+      }
+    } catch (_err) {
+      // Keep already-loaded cards visible cleanly on network hiccup
+    } finally {
+      lpState.loadingMore = false;
+      renderGrid();
     }
   }
 
@@ -1274,13 +1557,36 @@
     renderGrid();
   });
 
+  nicheWrap?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-lp-niche]");
+    if (!btn) return;
+    const rawNiche = String(btn.dataset.lpNiche || "all").trim().toLowerCase();
+    const nextNiche = VALID_LP_NICHES.has(rawNiche) ? rawNiche : "all";
+    if (nextNiche === lpState.niche && !lpState.query) return;
+    lpState.niche = nextNiche;
+    if (lpState.query) {
+      lpState.query = "";
+      lpState.searchResults = null;
+      syncSearchInputs("");
+      document.body.classList.remove("is-deeplink-q");
+      if (heroH1 && origHeroH1Html) heroH1.innerHTML = origHeroH1Html;
+    }
+    loadFeeds({ includePromoStrip: false });
+  });
+
   sortWrap?.addEventListener("click", (e) => {
     const btn = e.target.closest("[data-lp-sort]");
     if (!btn) return;
-    lpState.sort = ["default", "discount", "price_asc"].includes(btn.dataset.lpSort)
+    const nextSort = ["default", "discount", "price_asc"].includes(btn.dataset.lpSort)
       ? btn.dataset.lpSort
       : "default";
-    renderGrid();
+    if (nextSort === lpState.sort) return;
+    lpState.sort = nextSort;
+    if (lpState.searchResults !== null) {
+      renderGrid();
+    } else {
+      loadFeeds({ includePromoStrip: false });
+    }
   });
 
   quickChipsWrap?.addEventListener("click", (e) => {
@@ -1307,9 +1613,23 @@
     runSearch(headerSearchInput?.value || "");
   });
 
-  loadMoreBtn?.addEventListener("click", () => {
+  loadMoreBtn?.addEventListener("click", async () => {
+    if (lpState.loadingMore) return;
+    const list = getActiveList();
     lpState.shown += PAGE_STEP;
-    renderGrid();
+    if (list.length >= lpState.shown) {
+      renderGrid();
+      // Proactively prefetch next server page when buffer gets low
+      if (list.length - lpState.shown < PAGE_STEP && hasServerMoreForActiveView()) {
+        fetchMoreFromServer();
+      }
+      return;
+    }
+    if (hasServerMoreForActiveView()) {
+      await fetchMoreFromServer();
+    } else {
+      renderGrid();
+    }
   });
 
   // 1-Click Coupon Copy + Affiliate Cookie Drop + Google Ads Conversion (Top Strip & Card Pills)
@@ -1347,8 +1667,19 @@
   gridEl?.addEventListener("click", (e) => {
     const resetBtn = e.target.closest("[data-lp-reset]");
     if (resetBtn) {
+      const needReload = lpState.niche !== "all";
       lpState.tab = "all";
-      runSearch("");
+      lpState.niche = "all";
+      if (needReload) {
+        lpState.query = "";
+        lpState.searchResults = null;
+        syncSearchInputs("");
+        document.body.classList.remove("is-deeplink-q");
+        if (heroH1 && origHeroH1Html) heroH1.innerHTML = origHeroH1Html;
+        loadFeeds({ includePromoStrip: false });
+      } else {
+        runSearch("");
+      }
       return;
     }
     const couponBtn = e.target.closest(".lp3-deal-coupon");
@@ -1397,11 +1728,15 @@
     window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
   });
 
-  // Read initial URL params (?tab= and ?q=) WITHOUT modifying window.location (preserves 100% gclid/gbraid/wbraid/utm)
+  // Read initial URL params (?tab=, ?niche= and ?q=) WITHOUT modifying window.location (preserves 100% gclid/gbraid/wbraid/utm)
   const qs = new URLSearchParams(window.location.search);
   const initTab = resolveTabKey(qs.get("tab"));
   if (initTab !== "all") {
     lpState.tab = initTab;
+  }
+  const initNiche = String(qs.get("niche") || "").trim().toLowerCase();
+  if (initNiche && VALID_LP_NICHES.has(initNiche)) {
+    lpState.niche = initNiche;
   }
   const initQ = String(qs.get("q") || "").trim().slice(0, 160);
   if (initQ.length >= 2) {
@@ -1415,12 +1750,12 @@
 
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register(`${assetPrefix}sw.js?v=31`).catch(() => {});
+      navigator.serviceWorker.register(`${assetPrefix}sw.js?v=32`).catch(() => {});
     });
   }
 
   sendTrackEvent("pageview");
-  bootFeeds();
+  loadFeeds({ includePromoStrip: true });
   if (initQ.length >= 2) {
     runSearch(initQ);
   }
