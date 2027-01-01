@@ -997,9 +997,9 @@ input[type="number"] {
   top: calc(var(--header-h) + env(safe-area-inset-top, 0px));
   left: 0;
   right: 0;
-  z-index: 78;
+  z-index: 118;
   max-height: calc(100vh - var(--header-h));
-  max-height: calc(100dvh - 64px);
+  max-height: calc(100dvh - var(--header-h));
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   background: rgba(9, 13, 10, 0.97);
@@ -1016,7 +1016,7 @@ input[type="number"] {
 }
 
 .mobile-drawer-inner {
-  padding: 16px 16px 20px;
+  padding: 16px 16px calc(24px + env(safe-area-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1164,13 +1164,18 @@ input[type="number"] {
 
 /* ==================== LIVE DROPS MARQUEE TICKER ==================== */
 .ticker-strip {
-  height: 36px;
+  min-height: 38px;
+  height: 38px;
   background: rgba(13, 19, 15, 0.92);
   border-bottom: 1px solid var(--border);
   overflow: hidden;
   display: flex;
   align-items: center;
   position: relative;
+}
+
+.ticker-strip.is-loading .ticker-track {
+  opacity: 0;
 }
 
 .ticker-strip::before,
@@ -1201,6 +1206,7 @@ input[type="number"] {
   width: max-content;
   animation: ddMarquee 42s linear infinite;
   padding-left: 24px;
+  transition: opacity 0.2s ease;
 }
 
 .ticker-strip:hover .ticker-track {
@@ -1574,10 +1580,10 @@ input[type="number"] {
 .feat-coupon-pill {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   max-width: 100%;
-  padding: 2px 7px;
-  border-radius: 6px;
+  padding: 3px 8px;
+  border-radius: 7px;
   background: linear-gradient(135deg, rgba(245, 158, 11, 0.16), rgba(245, 158, 11, 0.06));
   border: 1px dashed rgba(251, 191, 36, 0.52);
   color: #fde68a;
@@ -1587,6 +1593,25 @@ input[type="number"] {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+.feat-coupon-pill:hover {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.26), rgba(245, 158, 11, 0.12));
+  border-color: rgba(251, 191, 36, 0.85);
+}
+
+.feat-coupon-pill:active {
+  transform: scale(0.97);
+}
+
+.feat-coupon-pill.copied {
+  background: rgba(132, 204, 22, 0.2);
+  border-style: solid;
+  border-color: rgba(163, 230, 53, 0.7);
+  color: var(--lime-bright);
 }
 
 .feat-coupon-pill strong {
@@ -1595,6 +1620,25 @@ input[type="number"] {
   letter-spacing: 0.04em;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.feat-coupon-pill.copied strong {
+  color: var(--lime-bright);
+}
+
+.feat-coupon-copy-lbl {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(245, 158, 11, 0.22);
+  color: #fef3c7;
+  font-size: 0.61rem;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.feat-coupon-pill.copied .feat-coupon-copy-lbl {
+  background: rgba(132, 204, 22, 0.28);
+  color: var(--lime-bright);
 }
 
 .feat-pix-pill {
@@ -3397,6 +3441,12 @@ input[type="number"] {
   background: rgba(245, 158, 11, 0.08);
 }
 
+.home-niche-bar .chip.active {
+  background: rgba(132, 204, 22, 0.16);
+  border-color: rgba(163, 230, 53, 0.55);
+  color: var(--lime-bright);
+}
+
 /* Active Filters Chips Bar */
 .active-bar {
   display: flex;
@@ -3466,6 +3516,7 @@ input[type="number"] {
 .deal-card {
   position: relative;
   min-width: 0;
+  height: 100%;
   background: linear-gradient(180deg, #121a15 0%, #0b110d 100%);
   border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: 18px;
@@ -3641,6 +3692,7 @@ input[type="number"] {
 }
 
 .origin-badge {
+  margin-left: auto;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -3811,12 +3863,14 @@ input[type="number"] {
 
 .deal-store-row {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
-  gap: 5px 8px;
+  gap: 6px;
+  min-height: 22px;
   font-size: 0.77rem;
   color: var(--muted);
+  overflow: hidden;
 }
 
 .deal-store-wrap {
@@ -3889,6 +3943,23 @@ input[type="number"] {
   flex-direction: column;
   gap: 6px;
   margin-top: 2px;
+}
+
+.deal-perk-slot {
+  min-height: 26px;
+  display: flex;
+  align-items: center;
+  margin-top: 2px;
+}
+
+.deal-perk-slot > .deal-coupon,
+.deal-perk-slot > .lp3-deal-coupon {
+  width: 100%;
+}
+
+.deal-perk-slot.is-empty {
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .shopee-pix-badge {
@@ -4074,8 +4145,10 @@ input[type="number"] {
 
 .deal-subs {
   margin-top: 2px;
-  padding-top: 9px;
-  border-top: 1px dashed var(--border);
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px dashed var(--border-mid);
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -4178,7 +4251,9 @@ input[type="number"] {
 }
 
 .deals-grid.view-list .deal-subs {
+  order: 3;
   width: 100%;
+  margin-top: 0;
 }
 
 /* ==================== COUPON TICKET CARDS ==================== */
@@ -4794,7 +4869,7 @@ footer {
   }
 
   .ext-section {
-    padding: 0 0 12px;
+    display: none !important;
   }
 
   .ext-banner {
@@ -4891,6 +4966,7 @@ footer {
     font-size: 0.8rem;
   }
 
+  .bento-cta-row .btn-primary,
   .bento-cta-row #hero-install-btn {
     grid-column: 1 / -1;
   }

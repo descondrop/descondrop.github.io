@@ -41,7 +41,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700;800&family=Space+Grotesk:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=30" />
+  <link rel="stylesheet" href="styles.css?v=31" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -180,12 +180,15 @@
           <a href="#comparador" class="drawer-link"><span>🔥 Radar de Ofertas</span><span>→</span></a>
           <a href="categorias/pc-gamer.html" class="drawer-link"><span>🖥️ Hub PC Gamer &amp; Hardware</span><span>→</span></a>
           <a href="categorias/placas-de-video.html" class="drawer-link"><span>🎮 Placas de Vídeo RTX &amp; RX</span><span>→</span></a>
+          <a href="#comparador" class="drawer-link" data-jump-niche="setup" data-jump-cat="pc"><span>🎙️ Setup &amp; Áudio</span><span>→</span></a>
+          <a href="#comparador" class="drawer-link" data-jump-niche="consoles" data-jump-cat="pc"><span>🕹️ Consoles &amp; Controles</span><span>→</span></a>
+          <a href="#comparador" class="drawer-link" data-jump-niche="hardware_other" data-jump-cat="pc"><span>🔧 Placas-Mãe &amp; Fontes</span><span>→</span></a>
           <a href="categorias/mangas.html" class="drawer-link"><span>📚 Hub Mangás &amp; Coleções</span><span>→</span></a>
           <a href="ofertas/aliexpress-brasil.html" class="drawer-link"><span>📦 AliExpress Estoque BR</span><span>→</span></a>
           <a href="ofertas/shopee.html" class="drawer-link"><span>🛍️ Shopee Brasil Sem Taxa</span><span>→</span></a>
           <a href="ofertas/gigantec.html" class="drawer-link"><span>⚡ Ofertas Gigantec BR</span><span>→</span></a>
           <a href="#comparador" class="drawer-link" data-open-coupons="true"><span>🎟️ Cupons Verificados</span><span>→</span></a>
-          <a href="#extensao" class="drawer-link"><span>🧩 Extensão (Edge &amp; Firefox)</span><span>→</span></a>
+          <a href="extensao.html" class="drawer-link"><span>🧩 Extensão (Edge &amp; Firefox)</span><span>→</span></a>
           <a href="privacidade.html" class="drawer-link"><span>🔒 Política de Privacidade</span><span>→</span></a>
         </div>
         <div class="mobile-drawer-actions">
@@ -198,7 +201,7 @@
   </header>
 
   <!-- Live Real-Time Drops Ticker -->
-  <div class="ticker-strip hidden" id="live-ticker" aria-label="Drops em tempo real">
+  <div class="ticker-strip is-loading" id="live-ticker" aria-label="Drops em tempo real">
     <div class="ticker-track" id="ticker-track"></div>
   </div>
 
@@ -475,6 +478,22 @@
               </div>
             </div>
 
+            <!-- Top Horizontal Niche Chip Bar (Desktop & Mobile) -->
+            <div class="quick-chips home-niche-bar" id="home-niche-chips" role="group" aria-label="Filtrar por nicho">
+              <button type="button" class="chip active" data-niche="all" data-niche-group="all" aria-pressed="true">🔥 Todos</button>
+              <button type="button" class="chip" data-niche="gpu" data-niche-group="pc" aria-pressed="false">🎮 Placas de Vídeo</button>
+              <button type="button" class="chip" data-niche="cpu" data-niche-group="pc" aria-pressed="false">⚡ Processadores</button>
+              <button type="button" class="chip" data-niche="storage" data-niche-group="pc" aria-pressed="false">💾 SSDs &amp; RAM</button>
+              <button type="button" class="chip" data-niche="monitor" data-niche-group="pc" aria-pressed="false">🖥️ Monitores</button>
+              <button type="button" class="chip" data-niche="peripherals" data-niche-group="pc" aria-pressed="false">⌨️ Periféricos</button>
+              <button type="button" class="chip" data-niche="setup" data-niche-group="pc" aria-pressed="false">🎙️ Setup &amp; Áudio</button>
+              <button type="button" class="chip" data-niche="consoles" data-niche-group="pc" aria-pressed="false">🕹️ Consoles</button>
+              <button type="button" class="chip" data-niche="hardware_other" data-niche-group="pc" aria-pressed="false">🔧 Placas-Mãe &amp; Fontes</button>
+              <button type="button" class="chip" data-niche="shonen" data-niche-group="manga" aria-pressed="false">📚 Shonen Hits</button>
+              <button type="button" class="chip" data-niche="seinen" data-niche-group="manga" aria-pressed="false">🗡️ Seinen &amp; Clássicos</button>
+              <button type="button" class="chip" data-niche="manga_editions" data-niche-group="manga" aria-pressed="false">📦 Boxes &amp; Edições</button>
+            </div>
+
             <!-- Quick Popular Searches Rail -->
             <div class="quick-chips" id="quick-chips" aria-label="Buscas populares">
               <button type="button" class="chip" data-query="placa de video">🎮 Placa de Vídeo</button>
@@ -676,6 +695,6 @@
   <button type="button" id="scroll-top-btn" class="scroll-top-btn hidden" aria-label="Voltar ao topo">↑</button>
   <div id="dd-toast" class="dd-toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=30" defer></script>
+  <script src="app.js?v=31" defer></script>
 </body>
 </html>

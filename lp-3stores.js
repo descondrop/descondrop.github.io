@@ -16,6 +16,7 @@
     "peripherals",
     "setup",
     "consoles",
+    "hardware_other",
   ]);
   const LP_NICHE_LABELS = {
     all: "Todos",
@@ -26,6 +27,7 @@
     peripherals: "Periféricos",
     setup: "Setup & Áudio",
     consoles: "Consoles & Controles",
+    hardware_other: "Placas-Mãe & Fontes",
   };
 
   const assetPrefix = String(document.body?.dataset?.assetPrefix || "../");
@@ -71,16 +73,75 @@
     return fallback;
   }
 
+  function cleanDisplayTitle(raw) {
+    let text = String(raw || "");
+    if (!text) return "";
+    for (let i = 0; i < 2; i += 1) {
+      const decoded = text
+        .replace(/&quot;/gi, '"')
+        .replace(/&#0*34;/gi, '"')
+        .replace(/&#x0*22;/gi, '"')
+        .replace(/&apos;/gi, "'")
+        .replace(/&#0*39;/gi, "'")
+        .replace(/&#x0*27;/gi, "'")
+        .replace(/&nbsp;/gi, " ")
+        .replace(/&#0*160;/gi, " ")
+        .replace(/&amp;/gi, "&");
+      if (decoded === text) break;
+      text = decoded;
+    }
+    return text.replace(/\u00A0/g, " ").replace(/\s+/g, " ").trim();
+  }
+
+  function isVerifiedOfficialStore(item) {
+    if (!item || typeof item !== "object") return false;
+    if (typeof item.store_trust_tier === "string" && item.store_trust_tier.trim() !== "") {
+      const tier = item.store_trust_tier.trim().toLowerCase();
+      return tier === "official_1p" || tier === "shopee_mall";
+    }
+    return item.is_official_store === true;
+  }
+
+  function getPixCouponHintText(item) {
+    if (!item || typeof item.pix_coupon_hint !== "string") return "";
+    return item.pix_coupon_hint.trim();
+  }
+
+  function buildGoFallbackQuery(rawTitle) {
+    const clean = cleanDisplayTitle(rawTitle);
+    if (!clean) return "";
+    if (clean.length <= 60) return clean;
+    const cut = clean.slice(0, 60);
+    const lastSpace = cut.lastIndexOf(" ");
+    return (lastSpace >= 15 ? cut.slice(0, lastSpace) : cut).trim();
+  }
+
   function resolveOutboundUrl(item, fallback = null) {
-    if (item && String(item.source || "").toLowerCase() === "aliexpress" && typeof item.go_url === "string") {
-      const goPath = item.go_url.trim();
-      if (goPath.startsWith("/go/")) {
-        const base = API_ENDPOINTS[0] || "https://api.descondrop.com";
-        const safeGo = safeHttpUrl(`${base}${goPath}`, null);
-        if (safeGo) return safeGo;
-      } else {
-        const safeDirectGo = safeHttpUrl(goPath, null);
-        if (safeDirectGo) return safeDirectGo;
+    const src = String(item?.source || "").trim().toLowerCase();
+    if (item && (src === "aliexpress" || src === "aliexpress_promo")) {
+      const base = API_ENDPOINTS[0] || "https://api.descondrop.com";
+      const qVal = buildGoFallbackQuery(item.title);
+      const appendQ = (urlStr) => {
+        if (!qVal) return urlStr;
+        try {
+          const parsed = new URL(urlStr);
+          if (!parsed.searchParams.has("q")) parsed.searchParams.set("q", qVal);
+          return parsed.href;
+        } catch (_err) {
+          return urlStr;
+        }
+      };
+      if (typeof item.go_url === "string" && item.go_url.trim()) {
+        const goPath = item.go_url.trim();
+        const candidate = goPath.startsWith("/go/") ? `${base}${goPath}` : goPath;
+        const safeGo = safeHttpUrl(candidate, null);
+        if (safeGo) return appendQ(safeGo);
+      }
+      const rawId = item.id !== undefined && item.id !== null ? item.id : item.offer_id;
+      const numId = Number(rawId);
+      if (Number.isInteger(numId) && numId > 0) {
+        const safeIdGo = safeHttpUrl(`${base}/go/${numId}`, null);
+        if (safeIdGo) return appendQ(safeIdGo);
       }
     }
     return safeHttpUrl(item?.affiliate_url, fallback);
@@ -280,11 +341,39 @@
         ? true
         : srcNorm !== "aliexpress";
 
+    const chosenTrustTier =
+      typeof chosen.store_trust_tier === "string" && chosen.store_trust_tier.trim() !== ""
+        ? chosen.store_trust_tier.trim()
+        : fromPrimary && typeof item.store_trust_tier === "string" && item.store_trust_tier.trim() !== ""
+        ? item.store_trust_tier.trim()
+        : "";
+    const chosenIsOfficial = chosenTrustTier
+      ? chosenTrustTier.toLowerCase() === "official_1p" || chosenTrustTier.toLowerCase() === "shopee_mall"
+      : fromPrimary
+      ? Boolean(chosen.is_official_store ?? item.is_official_store)
+      : Boolean(chosen.is_official_store);
+    const chosenIsPixPrice = fromPrimary
+      ? chosen.is_pix_price === true || (chosen.is_pix_price === undefined && item.is_pix_price === true)
+      : chosen.is_pix_price === true;
+    const chosenPixHint =
+      typeof chosen.pix_coupon_hint === "string" && chosen.pix_coupon_hint.trim()
+        ? chosen.pix_coupon_hint.trim()
+        : fromPrimary && typeof item.pix_coupon_hint === "string" && item.pix_coupon_hint.trim()
+        ? item.pix_coupon_hint.trim()
+        : null;
+    const rawCompared = Number(item.stores_compared);
+    const localCompared = 1 + distinctSiblings.length;
+    const storesCompared =
+      Number.isFinite(rawCompared) && rawCompared >= 1
+        ? Math.min(Math.floor(rawCompared), localCompared)
+        : localCompared;
+
     return {
+      id: chosen.id ?? (fromPrimary ? item.id : null) ?? null,
       canonical_key: item.canonical_key || "",
       category: item.category || "pc",
       niche: item.niche || "",
-      title: chosen.title || item.title || "",
+      title: cleanDisplayTitle(chosen.title || item.title || ""),
       store: chosen.store || (fromPrimary ? item.store : "") || "",
       source: srcNorm,
       best_price: price,
@@ -298,12 +387,14 @@
       coupon: fromPrimary ? chosen.coupon || item.coupon || null : chosen.coupon || null,
       coupon_code: fromPrimary ? chosen.coupon_code || item.coupon_code || null : chosen.coupon_code || null,
       promo_tag: fromPrimary ? chosen.promo_tag || item.promo_tag || "" : chosen.promo_tag || "",
-      is_official_store: fromPrimary
-        ? Boolean(chosen.is_official_store ?? item.is_official_store)
-        : Boolean(chosen.is_official_store),
+      store_trust_tier: chosenTrustTier,
+      is_official_store: chosenIsOfficial,
+      is_pix_price: chosenIsPixPrice,
+      pix_coupon_hint: chosenPixHint,
+      stores_compared: storesCompared,
       is_lowest_30d: fromPrimary
-        ? Boolean(chosen.is_lowest_30d ?? item.is_lowest_30d)
-        : Boolean(chosen.is_lowest_30d),
+        ? chosen.is_lowest_30d === true || (chosen.is_lowest_30d === undefined && item.is_lowest_30d === true)
+        : chosen.is_lowest_30d === true,
       avg_price_30d: fromPrimary ? chosen.avg_price_30d ?? item.avg_price_30d ?? null : chosen.avg_price_30d ?? null,
       is_local_br: chosenIsLocalBr,
       rating: fromPrimary ? chosen.rating || item.rating || "" : chosen.rating || "",
@@ -426,6 +517,9 @@
     }
     if (n === "peripherals" || /\b(teclado|mouse|headset|fone)\b/.test(t)) {
       return { label: "Periféricos Gamer", svg: '<rect x="2.5" y="6.5" width="19" height="11" rx="2"/><path d="M6 10.5h.01M9.5 10.5h.01M13 10.5h.01M16.5 10.5h.01M7.5 14h9"/>' };
+    }
+    if (n === "hardware_other" || /\b(placa[\s-]?mae|fonte|water\s?cooler|gabinete|cooler|b550|b650|a520)\b/.test(t)) {
+      return { label: "Placas-Mãe & Fontes", svg: '<path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5M2 12l10 5 10-5"/>' };
     }
     return { label: "Hardware Oficial", svg: '<path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5M2 12l10 5 10-5"/>' };
   }
@@ -725,7 +819,7 @@
     const sales = Number(item.sales_count || 0);
     let s = Math.min(pct, 55) * 0.85;
     if (SHOPEE_TOP_SELLERS_RE.test(st)) s += 46;
-    if (item.is_official_store) s += 22;
+    if (isVerifiedOfficialStore(item)) s += 22;
     if (PC_HEAVY_RE.test(t)) s += 26;
     if (sales >= 300) s += 20;
     else if (sales >= 80) s += 12;
@@ -836,6 +930,7 @@
     sort: "default",
     query: "",
     shown: PAGE_STEP,
+    renderedCount: 0,
     pools: { all: [], shopee: [], aliexpress: [], gigantec: [] },
     paging: {
       shopee: { offset: 0, hasMore: false, total: 0 },
@@ -907,26 +1002,31 @@
   }
 
   function buildDealCardHtml(d, idx) {
+    const displayTitle = cleanDisplayTitle(d.title);
     const safeUrl = resolveOutboundUrl(d, "#ofertas");
     const targetAttrs = safeUrl !== "#ofertas" ? ' target="_blank" rel="noopener noreferrer nofollow sponsored"' : "";
-    const pct = Number(d.savings_percent || 0);
+    const roundedPct = Math.round(Number(d.savings_percent || 0));
     const isLocalBr = d.is_local_br !== false;
-    const dropText = pct >= 5 ? `-${pct}%` : isLocalBr ? "ESTOQUE BR" : "OFERTA";
-    const hotClass = pct >= 25 ? " hot-drop" : "";
+    const hotClass = roundedPct >= 25 ? " hot-drop" : "";
+    const dropBadgeHtml =
+      roundedPct >= 5
+        ? `<span class="drop-badge${hotClass}">-${roundedPct}%</span>`
+        : "";
     const firstImg = d._hdImgs[0] || null;
     const altImgsJson = d._hdImgs.length > 1 ? escapeHtml(JSON.stringify(d._hdImgs.slice(1))) : "";
 
     const mediaInnerHtml = firstImg
       ? `<a class="deal-stage-link" href="${escapeHtml(safeUrl)}"${targetAttrs}>
-           <img class="deal-img lp3-deal-img" src="${escapeHtml(firstImg)}" alt="${escapeHtml(d.title)}" loading="${idx < 4 ? "eager" : "lazy"}" referrerpolicy="no-referrer" ${altImgsJson ? `data-alt-imgs="${altImgsJson}"` : ""} />
+           <img class="deal-img lp3-deal-img" src="${escapeHtml(firstImg)}" alt="${escapeHtml(displayTitle)}" loading="${idx < 4 ? "eager" : "lazy"}" referrerpolicy="no-referrer" ${altImgsJson ? `data-alt-imgs="${altImgsJson}"` : ""} />
          </a>`
       : `<a class="deal-stage-link" href="${escapeHtml(safeUrl)}"${targetAttrs}>${renderHwFallbackInner(d)}</a>`;
 
     const coupon = extractDealCoupon(d);
-    const isShopee = d.source === "shopee";
-    let perkHtml = "";
+    const pixHintText = getPixCouponHintText(d);
+    const storesCount = Number(d.stores_compared || 1);
+    let perkInnerHtml = "";
     if (coupon) {
-      perkHtml = `
+      perkInnerHtml = `
         <button type="button" class="lp3-deal-coupon" data-copy="${escapeHtml(coupon.code)}" data-url="${escapeHtml(safeUrl)}" title="Copiar cupom ${escapeHtml(coupon.code)} e abrir oferta">
           <span class="lp3-deal-coupon-left">
             <strong>🎟️ ${escapeHtml(coupon.code)}</strong>
@@ -934,32 +1034,43 @@
           </span>
           <span class="lp3-deal-coupon-cta">Copiar ↗</span>
         </button>`;
-    } else if (isShopee) {
-      perkHtml = `<div class="shopee-pix-badge"><span aria-hidden="true">⚡</span><span>Frete grátis / Pix no app</span></div>`;
-    } else if (d.is_lowest_30d) {
-      perkHtml = `<div class="lowest-30d-row"><span class="lowest-30d-pill">📉 Menor preço 30d</span></div>`;
+    } else if (d.is_lowest_30d === true) {
+      perkInnerHtml = `<span class="lowest-30d-pill">📉 Menor preço 30d</span>`;
+    } else if (storesCount >= 2) {
+      perkInnerHtml = `<span class="stores-pill stores-pill-multi">🏆 Melhor entre ${storesCount} lojas</span>`;
+    } else if (pixHintText) {
+      perkInnerHtml = `<span class="shopee-pix-badge"><span aria-hidden="true">⚡</span><span>${escapeHtml(pixHintText)}</span></span>`;
     }
+    const perkHtml = perkInnerHtml
+      ? `<div class="deal-perk-slot">${perkInnerHtml}</div>`
+      : `<div class="deal-perk-slot is-empty" aria-hidden="true"></div>`;
 
-    const hasOld = d.reference_price && d.reference_price > d.best_price;
+    const hasOld = d.reference_price && d.reference_price > d.best_price && roundedPct >= 5;
     const oldHtml = hasOld ? `<span class="deal-old">${formatBRL(d.reference_price)}</span>` : "";
+    const directPixHtml =
+      d.is_pix_price === true
+        ? `<span class="pix-price-tag" title="Valor à vista no Pix informado pela loja oficial">Preço no Pix</span>`
+        : "";
 
     const socialParts = [];
     if (d.rating) socialParts.push(`⭐ ${escapeHtml(d.rating)}`);
     if (Number(d.sales_count || 0) >= 20) socialParts.push(`${formatSales(d.sales_count)} vend.`);
     const socialHtml = socialParts.length ? `<span class="lp3-social">${socialParts.join(" · ")}</span>` : "";
 
-    const officialBadge = d.is_official_store ? `<span class="official-store-tag">✓ Oficial</span>` : "";
+    const officialBadge = isVerifiedOfficialStore(d)
+      ? `<span class="official-store-tag">✓ Oficial</span>`
+      : "";
     const brLabel = d.source === "aliexpress" ? "Estoque BR" : "Sem taxa";
     const originBadgeHtml = isLocalBr
       ? `<span class="origin-badge br">${BR_FLAG_SVG}<span>${brLabel}</span></span>`
       : `<span class="origin-badge intl" title="Envio internacional — sujeito a impostos de importação"><span>🌐 Envio Internacional</span></span>`;
 
     return `
-      <article class="deal-card lp3-card" data-source="${escapeHtml(d.source)}" data-niche="${escapeHtml(d.niche || "")}" data-is-local-br="${isLocalBr ? "1" : "0"}" data-track-store="${escapeHtml(d.store)}" data-track-provider="${escapeHtml(d.source)}" data-track-title="${escapeHtml(d.title)}" data-track-price="${Number(d.best_price || 0)}" style="--stagger:${Math.min(idx, 7) * 28}ms">
+      <article class="deal-card lp3-card" data-source="${escapeHtml(d.source)}" data-niche="${escapeHtml(d.niche || "")}" data-is-local-br="${isLocalBr ? "1" : "0"}" data-track-store="${escapeHtml(d.store)}" data-track-provider="${escapeHtml(d.source)}" data-track-title="${escapeHtml(displayTitle)}" data-track-price="${Number(d.best_price || 0)}" style="--stagger:${Math.min(idx, 7) * 28}ms">
         <div class="deal-media${firstImg ? "" : " is-hw-fallback"}">
           <div class="deal-stage">
             <div class="media-overlay-top">
-              <span class="drop-badge${hotClass}">${escapeHtml(dropText)}</span>
+              ${dropBadgeHtml}
               ${originBadgeHtml}
             </div>
             ${mediaInnerHtml}
@@ -974,8 +1085,8 @@
               </span>
               ${officialBadge}
             </div>
-            <h3 class="deal-title" title="${escapeHtml(d.title)}">
-              <a href="${escapeHtml(safeUrl)}"${targetAttrs}>${escapeHtml(d.title)}</a>
+            <h3 class="deal-title" title="${escapeHtml(displayTitle)}">
+              <a href="${escapeHtml(safeUrl)}"${targetAttrs}>${escapeHtml(displayTitle)}</a>
             </h3>
             ${socialHtml}
             ${perkHtml}
@@ -983,7 +1094,10 @@
           <div class="lp3-card-foot">
             <div class="lp3-price-col">
               ${oldHtml}
-              <div class="deal-now">${formatBRL(d.best_price)}</div>
+              <div class="price-now-row">
+                <div class="deal-now">${formatBRL(d.best_price)}</div>
+                ${directPixHtml}
+              </div>
             </div>
             <a class="btn lp3-cta-lime deal-cta" href="${escapeHtml(safeUrl)}"${targetAttrs}>Ver oferta ↗</a>
           </div>
@@ -995,18 +1109,28 @@
   function bindCardImages() {
     gridEl?.querySelectorAll("img.lp3-deal-img:not([data-bound])").forEach((img) => {
       img.dataset.bound = "1";
+      let altImgs = [];
+      try {
+        const parsed = img.dataset.altImgs ? JSON.parse(img.dataset.altImgs) : [];
+        if (Array.isArray(parsed)) altImgs = parsed;
+      } catch (_err) {
+        altImgs = [];
+      }
+      let altCursor = 0;
+      const triedUrls = new Set([img.currentSrc || img.getAttribute("src") || ""]);
+
       const swapOrFallback = () => {
-        try {
-          const alts = img.dataset.altImgs ? JSON.parse(img.dataset.altImgs) : [];
-          if (Array.isArray(alts) && alts.length > 0) {
-            const next = alts.shift();
-            img.dataset.altImgs = JSON.stringify(alts);
-            if (next && !isBlockedOrPlaceholderImgUrl(next)) {
-              img.src = next;
-              return;
-            }
+        if (img.dataset.fbApplied === "1") return;
+        while (altCursor < altImgs.length) {
+          const next = altImgs[altCursor++];
+          const safeNext = safeHttpUrl(next, null);
+          if (safeNext && !isBlockedOrPlaceholderImgUrl(safeNext) && !triedUrls.has(safeNext)) {
+            triedUrls.add(safeNext);
+            img.src = safeNext;
+            return;
           }
-        } catch (_err) {}
+        }
+        img.dataset.fbApplied = "1";
         const media = img.closest(".deal-media");
         const link = img.closest(".deal-stage-link");
         const card = img.closest(".deal-card");
@@ -1023,6 +1147,7 @@
 
       img.addEventListener("error", swapOrFallback);
       img.addEventListener("load", () => {
+        if (img.dataset.fbApplied === "1") return;
         if (img.naturalWidth < 110 || img.naturalHeight < 110) {
           swapOrFallback();
         }
@@ -1040,14 +1165,13 @@
         lpState.tab === "all"
           ? [...lpState.searchResults]
           : lpState.searchResults.filter((d) => d._storeBucket === lpState.tab);
+      if (lpState.sort === "discount") {
+        list.sort((a, b) => Number(b.savings_percent || 0) - Number(a.savings_percent || 0));
+      } else if (lpState.sort === "price_asc") {
+        list.sort((a, b) => Number(a.best_price || 0) - Number(b.best_price || 0));
+      }
     } else {
       list = [...(lpState.pools[lpState.tab] || [])];
-    }
-
-    if (lpState.sort === "discount") {
-      list.sort((a, b) => Number(b.savings_percent || 0) - Number(a.savings_percent || 0));
-    } else if (lpState.sort === "price_asc") {
-      list.sort((a, b) => Number(a.best_price || 0) - Number(b.best_price || 0));
     }
     return list;
   }
@@ -1080,7 +1204,45 @@
     );
   }
 
-  function renderGrid() {
+  function updateLoadMoreControls(list, visibleCount) {
+    const tabLabels = {
+      all: "3 lojas verificadas · Estoque BR",
+      shopee: "Lojas Oficiais BR · Sem taxa",
+      aliexpress: "Estoque BR + Cupons ativos",
+      gigantec: "Hardware Nacional · Garantia BR",
+    };
+    const nicheSuffix =
+      lpState.niche !== "all" && LP_NICHE_LABELS[lpState.niche]
+        ? ` · ${LP_NICHE_LABELS[lpState.niche]}`
+        : "";
+    const serverMore = hasServerMoreForActiveView();
+
+    if (subtitleEl && list.length > 0) {
+      const countText = serverMore ? `${list.length}+` : `${list.length}`;
+      subtitleEl.textContent = lpState.query
+        ? `${countText} ${list.length === 1 ? "oferta encontrada" : "ofertas encontradas"} para "${lpState.query}"`
+        : `${countText} ofertas verificadas${nicheSuffix} · ${tabLabels[lpState.tab] || "Estoque BR"}`;
+    }
+
+    if (loadMoreWrap && loadMoreBtn) {
+      const bufferedRemaining = Math.max(0, list.length - visibleCount);
+      if (lpState.loadingMore) {
+        loadMoreBtn.disabled = true;
+        loadMoreBtn.textContent = "Carregando mais ofertas...";
+        loadMoreWrap.classList.remove("hidden");
+      } else if (bufferedRemaining > 0 || serverMore) {
+        loadMoreBtn.disabled = false;
+        loadMoreBtn.textContent = serverMore
+          ? `Carregar mais ofertas (+${PAGE_STEP})`
+          : `Carregar mais (+${Math.min(PAGE_STEP, bufferedRemaining)} • restam ${bufferedRemaining})`;
+        loadMoreWrap.classList.remove("hidden");
+      } else {
+        loadMoreWrap.classList.add("hidden");
+      }
+    }
+  }
+
+  function renderGrid({ append = false } = {}) {
     if (!gridEl) return;
 
     tabsWrap?.querySelectorAll("[data-lp-tab]").forEach((btn) => {
@@ -1115,6 +1277,7 @@
     }
 
     if (!list.length) {
+      lpState.renderedCount = 0;
       if (subtitleEl) {
         subtitleEl.textContent = lpState.query
           ? `Nenhum item em Estoque BR encontrado para "${lpState.query}".`
@@ -1134,50 +1297,35 @@
     }
 
     const visible = list.slice(0, lpState.shown);
-    const tabLabels = {
-      all: "3 lojas verificadas · Estoque BR",
-      shopee: "Lojas Oficiais BR · Sem taxa",
-      aliexpress: "Estoque BR + Cupons ativos",
-      gigantec: "Hardware Nacional · Garantia BR",
-    };
-    const nicheSuffix =
-      lpState.niche !== "all" && LP_NICHE_LABELS[lpState.niche]
-        ? ` · ${LP_NICHE_LABELS[lpState.niche]}`
-        : "";
-    const serverMore = hasServerMoreForActiveView();
+    const canAppend =
+      append &&
+      lpState.renderedCount > 0 &&
+      gridEl.children.length === lpState.renderedCount &&
+      visible.length >= lpState.renderedCount;
 
-    if (subtitleEl) {
-      const countText = serverMore ? `${list.length}+` : `${list.length}`;
-      subtitleEl.textContent = lpState.query
-        ? `${countText} ${list.length === 1 ? "oferta encontrada" : "ofertas encontradas"} para "${lpState.query}"`
-        : `${countText} ofertas verificadas${nicheSuffix} · ${tabLabels[lpState.tab] || "Estoque BR"}`;
+    if (canAppend) {
+      if (visible.length > lpState.renderedCount) {
+        const delta = visible.slice(lpState.renderedCount);
+        const appendHtml = delta.map((item, i) => buildDealCardHtml(item, i)).join("");
+        gridEl.insertAdjacentHTML("beforeend", appendHtml);
+        lpState.renderedCount = visible.length;
+        bindCardImages();
+      }
+      updateLoadMoreControls(list, lpState.renderedCount);
+      return;
     }
 
     gridEl.innerHTML = visible.map((item, idx) => buildDealCardHtml(item, idx)).join("");
+    lpState.renderedCount = visible.length;
     bindCardImages();
-
-    if (loadMoreWrap && loadMoreBtn) {
-      const bufferedRemaining = Math.max(0, list.length - visible.length);
-      if (lpState.loadingMore) {
-        loadMoreBtn.disabled = true;
-        loadMoreBtn.textContent = "Carregando mais ofertas...";
-        loadMoreWrap.classList.remove("hidden");
-      } else if (bufferedRemaining > 0 || serverMore) {
-        loadMoreBtn.disabled = false;
-        loadMoreBtn.textContent = serverMore
-          ? `Carregar mais ofertas (+${PAGE_STEP})`
-          : `Carregar mais (+${Math.min(PAGE_STEP, bufferedRemaining)} • restam ${bufferedRemaining})`;
-        loadMoreWrap.classList.remove("hidden");
-      } else {
-        loadMoreWrap.classList.add("hidden");
-      }
-    }
+    updateLoadMoreControls(list, visible.length);
   }
 
   async function runSearch(rawQuery) {
     const q = String(rawQuery || "").trim().slice(0, 160);
     lpState.query = q;
     lpState.shown = PAGE_STEP;
+    lpState.renderedCount = 0;
     lpState.searchPaging = { offset: 0, hasMore: false, origin: "br", total: 0 };
     syncSearchInputs(q);
 
@@ -1313,16 +1461,48 @@
     }
     if (lpState.sort === "default") {
       additions.sort((a, b) => scoreBucketItem(bucket, b) - scoreBucketItem(bucket, a));
+    } else if (lpState.sort === "discount") {
+      additions.sort((a, b) => Number(b.savings_percent || 0) - Number(a.savings_percent || 0));
+    } else if (lpState.sort === "price_asc") {
+      additions.sort((a, b) => Number(a.best_price || 0) - Number(b.best_price || 0));
     }
     lpState.pools[bucket] = reset ? additions : [...existing, ...additions];
+    return additions;
   }
 
   function rebuildCombinedPool() {
-    lpState.pools.all = interleaveThreeStores(
+    let combined = interleaveThreeStores(
       lpState.pools.shopee,
       lpState.pools.aliexpress,
       lpState.pools.gigantec
     );
+    if (lpState.sort === "discount") {
+      combined.sort((a, b) => Number(b.savings_percent || 0) - Number(a.savings_percent || 0));
+    } else if (lpState.sort === "price_asc") {
+      combined.sort((a, b) => Number(a.best_price || 0) - Number(b.best_price || 0));
+    }
+    lpState.pools.all = combined;
+  }
+
+  function appendToCombinedPool(shopeeAdd, aliAdd, gigAdd) {
+    const existing = lpState.pools.all || [];
+    const seenKeys = new Set(
+      existing.map((d) => String(d.canonical_key || `${d.store}|${d.title}|${d.best_price}`))
+    );
+    let delta = interleaveThreeStores(shopeeAdd || [], aliAdd || [], gigAdd || []).filter((d) => {
+      const key = String(d.canonical_key || `${d.store}|${d.title}|${d.best_price}`);
+      if (seenKeys.has(key)) return false;
+      seenKeys.add(key);
+      return true;
+    });
+    if (lpState.sort === "discount") {
+      delta.sort((a, b) => Number(b.savings_percent || 0) - Number(a.savings_percent || 0));
+    } else if (lpState.sort === "price_asc") {
+      delta.sort((a, b) => Number(a.best_price || 0) - Number(b.best_price || 0));
+    }
+    if (delta.length) {
+      lpState.pools.all = [...existing, ...delta];
+    }
   }
 
   async function fetchBucketPage(bucket, offset, signal) {
@@ -1341,6 +1521,7 @@
     const mySeq = ++lpState.feedSeq;
 
     lpState.shown = PAGE_STEP;
+    lpState.renderedCount = 0;
     lpState.loadingMore = false;
     lpState.pools = { all: [], shopee: [], aliexpress: [], gigantec: [] };
     lpState.paging = {
@@ -1422,12 +1603,13 @@
             const key = `${c.code}|${c.store}`;
             if (seenPromoKeys.has(key)) return;
             seenPromoKeys.add(key);
+            const cleanTitle = cleanDisplayTitle(c.title || `Cupom ${c.code}`);
             promoEntries.push({
               code: String(c.code).trim(),
               store: c.store,
               source: String(c.source || "awin").toLowerCase(),
-              title: c.title || `Cupom ${c.code}`,
-              shortTitle: String(c.title || `Cupom ${c.code}`).slice(0, 48),
+              title: cleanTitle,
+              shortTitle: cleanTitle.slice(0, 48),
               discountText: "CUPOM ATIVO",
               minSpendText: "",
               expiresAt: c.expires_at || "",
@@ -1487,7 +1669,7 @@
   async function fetchMoreFromServer() {
     if (lpState.loadingMore || !hasServerMoreForActiveView()) return;
     lpState.loadingMore = true;
-    renderGrid();
+    updateLoadMoreControls(getActiveList(), lpState.renderedCount);
 
     try {
       if (lpState.searchResults !== null) {
@@ -1524,10 +1706,11 @@
             targetBuckets.map((b) => fetchBucketPage(b, lpState.paging[b].offset))
           );
           if (mySeq !== lpState.feedSeq) return;
+          const addedByBucket = { shopee: [], aliexpress: [], gigantec: [] };
           targetBuckets.forEach((b, idx) => {
             const res = results[idx];
             if (res.status === "fulfilled" && res.value) {
-              mergeBucketDeals(b, res.value.rawDeals, { reset: false });
+              addedByBucket[b] = mergeBucketDeals(b, res.value.rawDeals, { reset: false });
               lpState.paging[b] = {
                 offset: res.value.nextOffset,
                 hasMore: res.value.hasMore,
@@ -1537,14 +1720,14 @@
               lpState.paging[b].hasMore = false;
             }
           });
-          rebuildCombinedPool();
+          appendToCombinedPool(addedByBucket.shopee, addedByBucket.aliexpress, addedByBucket.gigantec);
         }
       }
     } catch (_err) {
       // Keep already-loaded cards visible cleanly on network hiccup
     } finally {
       lpState.loadingMore = false;
-      renderGrid();
+      renderGrid({ append: true });
     }
   }
 
@@ -1618,7 +1801,7 @@
     const list = getActiveList();
     lpState.shown += PAGE_STEP;
     if (list.length >= lpState.shown) {
-      renderGrid();
+      renderGrid({ append: true });
       // Proactively prefetch next server page when buffer gets low
       if (list.length - lpState.shown < PAGE_STEP && hasServerMoreForActiveView()) {
         fetchMoreFromServer();
@@ -1628,7 +1811,7 @@
     if (hasServerMoreForActiveView()) {
       await fetchMoreFromServer();
     } else {
-      renderGrid();
+      renderGrid({ append: true });
     }
   });
 
@@ -1750,7 +1933,7 @@
 
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register(`${assetPrefix}sw.js?v=32`).catch(() => {});
+      navigator.serviceWorker.register(`${assetPrefix}sw.js`, { updateViaCache: "none" }).catch(() => {});
     });
   }
 

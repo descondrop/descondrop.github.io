@@ -41,7 +41,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700;800&family=Space+Grotesk:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="../styles.css?v=30" />
+  <link rel="stylesheet" href="../styles.css?v=31" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -210,6 +210,57 @@
         return (lastSpace >= 12 ? cut.slice(0, lastSpace) : cut).trim();
       }
 
+      function cleanDisplayTitle(raw) {
+        let text = String(raw || "");
+        if (!text) return "";
+        for (let i = 0; i < 2; i += 1) {
+          const decoded = text
+            .replace(/&quot;/gi, '"')
+            .replace(/&#0*34;/gi, '"')
+            .replace(/&#x0*22;/gi, '"')
+            .replace(/&apos;/gi, "'")
+            .replace(/&#0*39;/gi, "'")
+            .replace(/&#x0*27;/gi, "'")
+            .replace(/&nbsp;/gi, " ")
+            .replace(/&#0*160;/gi, " ")
+            .replace(/&amp;/gi, "&");
+          if (decoded === text) break;
+          text = decoded;
+        }
+        return text.replace(/\u00A0/g, " ").replace(/\s+/g, " ").trim();
+      }
+
+      function resolveIgOutboundUrl(d) {
+        if (!d || typeof d !== "object") return null;
+        const src = String(d.source || "").trim().toLowerCase();
+        const qParam = sliceQueryOnWordBoundary(cleanDisplayTitle(d.title), 50);
+        const appendQ = (urlStr) => {
+          if (!qParam) return urlStr;
+          try {
+            const u = new URL(urlStr);
+            if (!u.searchParams.has("q")) u.searchParams.set("q", qParam);
+            return u.href;
+          } catch (_e) {
+            return urlStr;
+          }
+        };
+        if (src === "aliexpress" || src === "aliexpress_promo") {
+          if (typeof d.go_url === "string" && d.go_url.trim()) {
+            const goRaw = d.go_url.trim();
+            const cand = goRaw.startsWith("/go/") ? `${API_BASE}${goRaw}` : goRaw;
+            const safeGo = safeHttpUrl(cand, null);
+            if (safeGo) return appendQ(safeGo);
+          }
+          const rawId = d.id !== undefined && d.id !== null ? d.id : d.offer_id;
+          const numId = Number(rawId);
+          if (Number.isInteger(numId) && numId > 0) {
+            const safeById = safeHttpUrl(`${API_BASE}/go/${numId}`, null);
+            if (safeById) return appendQ(safeById);
+          }
+        }
+        return safeHttpUrl(d.affiliate_url, null);
+      }
+
       function esc(str) {
         return String(str || "")
           .replace(/&/g, "&amp;")
@@ -354,11 +405,12 @@
       }
 
       function renderCard(d) {
+        const displayTitle = cleanDisplayTitle(d.title);
         const logo = storeLogo(d.store, d.source);
         const disc = Math.round(Number(d.savings_percent || 0));
-        const safeOfferUrl = safeHttpUrl(d.affiliate_url, null);
+        const safeOfferUrl = resolveIgOutboundUrl(d);
         const available = d.is_available !== false && Boolean(safeOfferUrl);
-        const fallbackQuery = sliceQueryOnWordBoundary(d.title, 40);
+        const fallbackQuery = sliceQueryOnWordBoundary(displayTitle, 40);
         const href = available
           ? safeOfferUrl
           : `../?q=${encodeURIComponent(fallbackQuery)}&utm_source=instagram#comparador`;
@@ -379,20 +431,20 @@
             <div class="ig-stage">
               <span class="ig-slot">#${Number(d.slot || 1)}</span>
               ${disc >= 5 ? `<span class="ig-disc">-${disc}% OFF</span>` : ""}
-              <img class="ig-card-img" src="${esc(safeImg || FALLBACK_ICON_URL)}" alt="${esc(d.title)}" loading="lazy" referrerpolicy="no-referrer" />
+              <img class="ig-card-img" src="${esc(safeImg || FALLBACK_ICON_URL)}" alt="${esc(displayTitle)}" loading="lazy" referrerpolicy="no-referrer" />
             </div>
             <div class="ig-body">
               <div class="ig-meta">
                 <span class="ig-store">${logo ? `<img src="${logo}" alt="" />` : ""}${esc(d.store)}</span>
                 <span>Estoque BR · Sem taxa</span>
               </div>
-              <div class="ig-title">${esc(d.title)}</div>
+              <div class="ig-title">${esc(displayTitle)}</div>
               ${specsHtml ? `<div class="ig-specs">${specsHtml}</div>` : ""}
               <div class="ig-price-row">
                 <div>${oldHtml}<span class="ig-price">${fmtBRL(d.best_price)}</span></div>
               </div>
               ${couponHtml}
-              <a class="ig-cta ${available ? "" : "is-out"}" href="${esc(href)}" ${available ? 'target="_blank" rel="noopener noreferrer nofollow sponsored"' : ""} data-out-title="${esc(d.title)}" data-out-store="${esc(d.store)}" data-out-provider="${esc(d.source)}" data-out-price="${Number(d.best_price || 0)}">${ctaLabel}</a>
+              <a class="ig-cta ${available ? "" : "is-out"}" href="${esc(href)}" ${available ? 'target="_blank" rel="noopener noreferrer nofollow sponsored"' : ""} data-out-title="${esc(displayTitle)}" data-out-store="${esc(d.store)}" data-out-provider="${esc(d.source)}" data-out-price="${Number(d.best_price || 0)}">${ctaLabel}</a>
             </div>
           </article>
         `;
@@ -463,7 +515,7 @@
 
       if ("serviceWorker" in navigator) {
         window.addEventListener("load", () => {
-          navigator.serviceWorker.register("../sw.js?v=32").catch(() => {});
+          navigator.serviceWorker.register("../sw.js", { updateViaCache: "none" }).catch(() => {});
         });
       }
 
