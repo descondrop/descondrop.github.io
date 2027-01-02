@@ -4301,25 +4301,32 @@
         }
         return ch;
       };
+      const ref = (document.referrer || "").toLowerCase();
+      const ua = (navigator.userAgent || "").toLowerCase();
+      const hasFbclid = qs.has("fbclid");
+      const isPaidMedium = utmMedium === "paid" || utmMedium === "cpc" || utmMedium === "ppc";
+      const isInstagramParam = utmSource.includes("instagram") || utmSource === "ig" || hasFbclid;
+      if (isInstagramParam) {
+        if (isPaidMedium || hasFbclid || utmSource === "instagram_paid") {
+          return saveSessionChannel("instagram_paid");
+        }
+        return saveSessionChannel("instagram");
+      }
       if (
         qs.has("gclid") ||
         qs.has("gad_source") ||
         qs.has("gbraid") ||
         qs.has("wbraid") ||
-        utmMedium === "cpc" ||
-        utmMedium === "paid" ||
-        utmSource === "google_ads"
+        utmSource === "google_ads" ||
+        utmSource.includes("google") ||
+        isPaidMedium
       ) {
         return saveSessionChannel("google_ads");
       }
-      const ref = (document.referrer || "").toLowerCase();
-      const ua = (navigator.userAgent || "").toLowerCase();
       if (utmSource.includes("telegram") || ref.includes("t.me/") || ref.includes("telegram")) {
         return saveSessionChannel("telegram");
       }
       if (
-        utmSource.includes("instagram") ||
-        utmSource === "ig" ||
         ref.includes("instagram.com") ||
         ref.includes("l.instagram.com") ||
         ua.includes("instagram")

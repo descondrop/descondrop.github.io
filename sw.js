@@ -1,4 +1,4 @@
-const CACHE_NAME = "descondrop-v33";
+const CACHE_NAME = "descondrop-v34";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
@@ -20,7 +20,7 @@ const PRECACHE_URLS = [
   "./categorias/mangas.html",
   "./categorias/mangas-seinen-e-classicos.html",
   "./styles.css?v=31",
-  "./app.js?v=31",
+  "./app.js?v=32",
   "./lp-3stores.js?v=5",
   "./manifest.webmanifest",
   "./assets/favicon.png",

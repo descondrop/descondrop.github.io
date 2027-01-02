@@ -127,7 +127,7 @@
         <img src="../assets/icon-192.png" alt="DesconDrop" />
         <span>DesconDrop</span>
       </a>
-      <a class="btn btn-ghost btn-sm" href="../?utm_source=instagram#comparador">Ver +5.000 ofertas →</a>
+      <a class="btn btn-ghost btn-sm" href="../?utm_source=instagram#comparador">Ver +8.000 ofertas →</a>
     </header>
 
     <section class="ig-hero">
@@ -299,10 +299,30 @@
         return 1.0;
       }
 
+      function detectIgChannel() {
+        try {
+          const qs = new URLSearchParams(window.location.search);
+          const utmMedium = (qs.get("utm_medium") || "").toLowerCase();
+          const utmSource = (qs.get("utm_source") || "").toLowerCase();
+          if (
+            utmMedium === "paid" ||
+            utmMedium === "cpc" ||
+            utmMedium === "ppc" ||
+            qs.has("fbclid") ||
+            utmSource === "instagram_paid"
+          ) {
+            return "instagram_paid";
+          }
+        } catch (_e) {}
+        return "instagram";
+      }
+
+      const IG_CHANNEL = detectIgChannel();
+
       function track(eventType, details) {
         try {
           const endpoint = `${API_BASE}/api/track`;
-          const payload = Object.assign({ event: eventType, page: "/ig/", channel: "instagram" }, details || {});
+          const payload = Object.assign({ event: eventType, page: "/ig/", channel: IG_CHANNEL }, details || {});
           const body = JSON.stringify(payload);
           if (typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
             const sent = navigator.sendBeacon(endpoint, new Blob([body], { type: "text/plain;charset=UTF-8" }));
@@ -416,8 +436,8 @@
           : `../?q=${encodeURIComponent(fallbackQuery)}&utm_source=instagram#comparador`;
         const safeImg = safeRenderableImgUrl(d.image_url);
         const specsHtml = (d.specs || []).slice(0, 3).map((s) => `<span class="ig-spec">${esc(s)}</span>`).join("");
-        const couponHtml = d.coupon_code
-          ? `<button type="button" class="ig-coupon" data-copy="${esc(d.coupon_code)}" data-store="${esc(d.store)}" data-available="${available ? "1" : "0"}"><span>🎟️ Cupom: <code>${esc(d.coupon_code)}</code></span><span class="copy-lbl">Copiar</span></button>`
+        const couponHtml = available && d.coupon_code
+          ? `<button type="button" class="ig-coupon" data-copy="${esc(d.coupon_code)}" data-store="${esc(d.store)}" data-available="1"><span>🎟️ Cupom: <code>${esc(d.coupon_code)}</code></span><span class="copy-lbl">Copiar</span></button>`
           : "";
         const oldHtml = Number(d.reference_price || 0) > Number(d.best_price || 0) + 1
           ? `<span class="ig-old">De ${fmtBRL(d.reference_price)}</span>`
@@ -453,6 +473,7 @@
       document.addEventListener("click", (ev) => {
         const tgLink = ev.target.closest && ev.target.closest('a[href*="t.me/descondrop"]');
         if (tgLink) {
+          track("telegram_click", { store: "Telegram", title: "Canal Telegram @descondrop" });
           trackRetentionConversion("telegram");
         }
       });
@@ -461,9 +482,7 @@
         track("pageview");
         const root = document.getElementById("ig-posts-root");
         try {
-          const resp = await fetch(`${API_BASE}/api/instagram/latest?posts=3`, {
-            headers: { "X-DD-Client": "web-v1" },
-          });
+          const resp = await fetch(`${API_BASE}/api/instagram/latest?posts=3`);
           if (!resp.ok) throw new Error("HTTP " + resp.status);
           const data = await resp.json();
           const posts = Array.isArray(data.posts) ? data.posts : [];
