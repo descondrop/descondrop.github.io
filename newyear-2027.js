@@ -32,7 +32,7 @@
     if (document.getElementById("dd-ny27-style") || window.__ddNy2027Active) return;
     window.__ddNy2027Active = true;
 
-    var SESSION_KEY = "dd_ny2027_seen_v2";
+    var SEEN_STORAGE_KEY = "dd_ny2027_seen_v2";
     var REVEAL_DELAY_MS = 650;
     var SHOW_HOLD_MS = 4650;
     var REDUCED_HOLD_MS = 2700;
@@ -48,18 +48,29 @@
       }
     }
 
-    function hasSeenThisSession() {
+    function hasSeenCelebration() {
       try {
-        return !!(window.sessionStorage && window.sessionStorage.getItem(SESSION_KEY) === "1");
-      } catch (_e) {
-        return false;
-      }
+        if (window.localStorage && window.localStorage.getItem(SEEN_STORAGE_KEY) === "1") {
+          return true;
+        }
+      } catch (_e) {}
+      try {
+        if (window.sessionStorage && window.sessionStorage.getItem(SEEN_STORAGE_KEY) === "1") {
+          return true;
+        }
+      } catch (_e) {}
+      return false;
     }
 
-    function markSeenThisSession() {
+    function markSeenCelebration() {
+      try {
+        if (window.localStorage) {
+          window.localStorage.setItem(SEEN_STORAGE_KEY, "1");
+        }
+      } catch (_e) {}
       try {
         if (window.sessionStorage) {
-          window.sessionStorage.setItem(SESSION_KEY, "1");
+          window.sessionStorage.setItem(SEEN_STORAGE_KEY, "1");
         }
       } catch (_e) {}
     }
@@ -991,9 +1002,9 @@
         mountHeroStarlight();
         mountNavbarPill();
 
-        var shouldPlayShow = forcePreview || !hasSeenThisSession();
+        var shouldPlayShow = forcePreview || !hasSeenCelebration();
         if (shouldPlayShow) {
-          markSeenThisSession();
+          markSeenCelebration();
           launchCinematicShow();
         }
       } catch (_e) {}
